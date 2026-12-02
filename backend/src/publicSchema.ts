@@ -1,7 +1,7 @@
 import { pool } from "./db";
 import { SHOP_DEFAULTS } from "./shop";
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 /** Ensure public booking / ratings / profile tables exist (safe to run on every boot). */
 export async function ensurePublicSchema() {
@@ -119,6 +119,19 @@ export async function ensurePublicSchema() {
       CREATE INDEX IF NOT EXISTS idx_staff_credits_user
         ON staff_credits (user_id, status, request_date DESC);
 
+      CREATE TABLE IF NOT EXISTS staff_monthly_salaries (
+        salary_id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+        month INTEGER NOT NULL,
+        year INTEGER NOT NULL,
+        monthly_salary NUMERIC(12,2) NOT NULL,
+        credit_deduction NUMERIC(12,2) NOT NULL DEFAULT 0,
+        net_salary NUMERIC(12,2) NOT NULL,
+        paid_date TIMESTAMP,
+        status VARCHAR(20) NOT NULL DEFAULT 'paid',
+        UNIQUE (user_id, month, year)
+      );
+
       CREATE INDEX IF NOT EXISTS idx_users_username_active
         ON users (username)
         WHERE is_active = TRUE;
@@ -208,6 +221,79 @@ export async function ensurePublicSchema() {
                 AND system_settings.setting_value IN ('Kigali, Rwanda', 'Kigali'))`,
         [key, value]
       );
+    }
+
+    // Months already closed only reduced barber credits. Apply that same close
+    // once for managers and cleaners so a paid month does not still show as owing.
+    try {
+    const closed = await client.query<{ year: number; month: number }>(
+      `SELECT year, month
+       FROM monthly_salaries
+       WHERE status = 'paid'
+       ORDER BY year DESC, month DESC
+       LIMIT 1`
+    );
+    const closedMonth = closed.rows[0];
+    if (closedMonth) {
+      const staff = await client.query<{ user_id: number; monthly_salary: string }>(
+        `SELECT u.user_id, COALESCE(sp.monthly_salary, 0) AS monthly_salary
+         FROM users u
+         JOIN staff_profiles sp ON sp.user_id = u.user_id
+         WHERE u.is_active = TRUE
+           AND u.role IN ('manager', 'cleaner')
+           AND NOT EXISTS (
+             SELECT 1 FROM staff_monthly_salaries s
+             WHERE s.user_id = u.user_id AND s.year = $1 AND s.month = $2
+           )`,
+        [closedMonth.year, closedMonth.month]
+      );
+      for (const person of staff.rows) {
+        const salary = Number(person.monthly_salary) || 0;
+        const credits = await client.query<{
+          credit_id: number;
+          monthly_deduction: string;
+          remaining_balance: string;
+        }>(
+          `SELECT credit_id, monthly_deduction, remaining_balance
+           FROM staff_credits
+           WHERE user_id = $1 AND status = 'approved' AND remaining_balance > 0
+           ORDER BY credit_id`,
+          [person.user_id]
+        );
+        const planned = Math.min(
+          salary,
+          credits.rows.reduce((sum, row) => {
+            const remaining = Number(row.remaining_balance) || 0;
+            const monthly = Number(row.monthly_deduction) || remaining;
+            return sum + Math.min(remaining, monthly);
+          }, 0)
+        );
+        let left = planned;
+        for (const credit of credits.rows) {
+          if (left <= 0) break;
+          const remaining = Number(credit.remaining_balance) || 0;
+          const monthly = Number(credit.monthly_deduction) || remaining;
+          const step = Math.min(remaining, monthly, left);
+          await client.query(
+            `UPDATE staff_credits
+             SET remaining_balance = $1, updated_at = CURRENT_TIMESTAMP
+             WHERE credit_id = $2`,
+            [Math.max(remaining - step, 0), credit.credit_id]
+          );
+          left -= step;
+        }
+        const deducted = planned - left;
+        await client.query(
+          `INSERT INTO staff_monthly_salaries (
+             user_id, month, year, monthly_salary, credit_deduction, net_salary, paid_date, status
+           ) VALUES ($1, $2, $3, $4, $5, $6, NOW(), 'paid')
+           ON CONFLICT (user_id, month, year) DO NOTHING`,
+          [person.user_id, closedMonth.month, closedMonth.year, salary, deducted, Math.max(0, salary - deducted)]
+        );
+      }
+    }
+    } catch {
+      // monthly_salaries may be absent on a fresh database; closing still records staff pay going forward.
     }
 
     await client.query(

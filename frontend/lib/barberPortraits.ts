@@ -1,4 +1,4 @@
-/** Confirmed Barbazza uniform portraits keyed by barber code. */
+/** Confirmed Barbazza uniform portraits (B&W) keyed by barber code. */
 const PORTRAITS_BY_CODE: Record<string, string> = {
   B001: "/barbers/B001.jpg", // Damascene HAKIZIMANA
   B002: "/barbers/B002.jpg", // Eric Musabyimana
@@ -17,7 +17,6 @@ const PORTRAITS_BY_NAME: Record<string, string> = {
   "eric musabyimana": "/barbers/B002.jpg",
   "innocent kababa": "/barbers/B003.jpg",
   kababa: "/barbers/B003.jpg",
-  innocent: "/barbers/B003.jpg",
   "kwizera eric": "/barbers/B005.jpg",
   "uwineza flugency": "/barbers/B007.jpg",
   flugency: "/barbers/B007.jpg",

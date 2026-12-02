@@ -21,6 +21,16 @@ type ClosingRow = {
   netSalary: number;
 };
 
+type StaffClosingRow = {
+  userId: number;
+  role: string;
+  fullName: string;
+  monthlySalary: number;
+  creditBalance: number;
+  creditDeduction: number;
+  netSalary: number;
+};
+
 type HistoryRow = {
   barberCode: string;
   barberName: string;
@@ -41,6 +51,7 @@ export default function MonthlyClosingPage() {
   const [months, setMonths] = useState<MonthOption[]>([]);
   const [month, setMonth] = useState("");
   const [summary, setSummary] = useState<ClosingRow[]>([]);
+  const [staff, setStaff] = useState<StaffClosingRow[]>([]);
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -79,10 +90,14 @@ export default function MonthlyClosingPage() {
   useEffect(() => {
     if (!user || user.role !== "admin" || !month) {
       setSummary([]);
+      setStaff([]);
       return;
     }
-    api<ClosingRow[]>(`/api/monthly-closing/summary?month=${month}`)
-      .then(setSummary)
+    api<{ barbers: ClosingRow[]; staff: StaffClosingRow[] }>(`/api/monthly-closing/summary?month=${month}`)
+      .then((payload) => {
+        setSummary(payload.barbers || []);
+        setStaff(payload.staff || []);
+      })
       .catch((err) => setError(err.message));
   }, [user, month]);
 
@@ -108,7 +123,7 @@ export default function MonthlyClosingPage() {
   }, [month]);
 
   const isAdmin = user?.role === "admin";
-  const canProcess = Boolean(isAdmin && month) && summary.length > 0 && monthHasEnded && !busy;
+  const canProcess = Boolean(isAdmin && month) && (summary.length > 0 || staff.length > 0) && monthHasEnded && !busy;
 
   async function processPayments() {
     if (!isAdmin || !month || !monthHasEnded) return;
@@ -124,6 +139,7 @@ export default function MonthlyClosingPage() {
       setMessage(`Successfully processed ${result.processed} payments for ${monthLabel}`);
       await Promise.all([loadMonths(), loadHistory()]);
       setSummary([]);
+      setStaff([]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to process payments");
     } finally {
@@ -179,7 +195,8 @@ export default function MonthlyClosingPage() {
           <ul>
             <li>Calculate final salaries for all barbers</li>
             <li>Deduct recruitment advances</li>
-            <li>Deduct approved credit balances</li>
+            <li>Deduct approved credit balances for barbers, managers, and cleaners</li>
+            <li>Restart manager and cleaner pay for the next month from whatever credit is still left</li>
             <li>Update recruitment balance (reduce by monthly deduction)</li>
             <li>Record payment in monthly_salaries table</li>
             <li>Lock the month (cannot be modified)</li>
@@ -227,12 +244,54 @@ export default function MonthlyClosingPage() {
             </tbody>
           </table>
         </div>
-        {summary.some((row) => row.netSalary < 0) ? (
-          <p style={{ marginTop: "var(--space-3)", color: "var(--barbazza-error)", fontSize: "0.9rem" }}>
+      </div>
+
+      <div className="manager-card">
+        <h4>Managers &amp; cleaners</h4>
+        <p style={{ fontSize: "0.9rem", color: "var(--barbazza-cream)", marginTop: 0 }}>
+          Fixed monthly salary. Closing takes this month&apos;s credit deduction off the balance, so the next month starts clean.
+        </p>
+        <div style={{ overflowX: "auto" }}>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Role</th>
+                <th>Name</th>
+                <th>Monthly Salary</th>
+                <th>Credit Balance</th>
+                <th>This Month Deduction</th>
+                <th>Net Pay</th>
+              </tr>
+            </thead>
+            <tbody>
+              {staff.length === 0 ? (
+                <tr>
+                  <td colSpan={6}>No managers or cleaners</td>
+                </tr>
+              ) : (
+                staff.map((row) => (
+                  <tr key={row.userId}>
+                    <td>{row.role}</td>
+                    <td>{row.fullName}</td>
+                    <td>{money(row.monthlySalary)}</td>
+                    <td>{money(row.creditBalance)}</td>
+                    <td>{money(row.creditDeduction)}</td>
+                    <td style={netStyle(row.netSalary)}>{money(row.netSalary)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {summary.some((row) => row.netSalary < 0) ? (
+        <div className="manager-card">
+          <p style={{ margin: 0, color: "var(--barbazza-error)", fontSize: "0.9rem" }}>
             Negative net salary means deductions exceeded commission for that barber — they owe the shop.
           </p>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       <div className="manager-card" style={{ textAlign: "center" }}>
         {!isAdmin ? (
@@ -336,6 +395,7 @@ export default function MonthlyClosingPage() {
             <h4>Summary:</h4>
             <ul>
               <li>Total Barbers: {totals.barbers}</li>
+              <li>Managers &amp; cleaners: {staff.length}</li>
               <li>Total Gross Income: {money(totals.grossIncome)}</li>
               <li>Total Commission: {money(totals.commission)}</li>
               <li>Total Deductions: {money(totals.deductions)}</li>

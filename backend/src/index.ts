@@ -1807,6 +1807,47 @@ type ClosingRow = {
   netSalary: number;
 };
 
+type StaffClosingRow = {
+  userId: number;
+  role: string;
+  fullName: string;
+  monthlySalary: number;
+  creditBalance: number;
+  creditDeduction: number;
+  netSalary: number;
+};
+
+/** Take this month's staff credit installment off the remaining balance. Returns the amount actually deducted. */
+async function applyStaffCreditDeduction(
+  client: { query: (sql: string, params?: unknown[]) => Promise<{ rows: Array<Record<string, string | number>> }> },
+  userId: number,
+  planned: number
+): Promise<number> {
+  if (planned <= 0) return 0;
+  const credits = await client.query(
+    `SELECT credit_id, monthly_deduction, remaining_balance
+     FROM staff_credits
+     WHERE user_id = $1 AND status = 'approved' AND remaining_balance > 0
+     ORDER BY credit_id`,
+    [userId]
+  );
+  let left = planned;
+  for (const credit of credits.rows) {
+    if (left <= 0) break;
+    const remaining = num(credit.remaining_balance);
+    const monthly = num(credit.monthly_deduction) || remaining;
+    const step = Math.min(remaining, monthly, left);
+    await client.query(
+      `UPDATE staff_credits
+       SET remaining_balance = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE credit_id = $2`,
+      [Math.max(remaining - step, 0), credit.credit_id]
+    );
+    left -= step;
+  }
+  return planned - left;
+}
+
 /** Manager + cleaner net pay (fixed salary − approved credit deductions), same idea as /api/staff/home. */
 async function staffNetSalaryTotal(): Promise<{ staffSalaries: number; managerSalaries: number; cleanerSalaries: number }> {
   const rows = await query<{
@@ -1916,6 +1957,51 @@ async function closingSummary(monthKey: string): Promise<ClosingRow[]> {
   });
 }
 
+async function staffClosingSummary(): Promise<StaffClosingRow[]> {
+  const rows = await query<{
+    user_id: number;
+    role: string;
+    full_name: string | null;
+    monthly_salary: string;
+    credit_balance: string;
+    credit_deduction: string;
+  }>(
+    `SELECT u.user_id,
+            u.role,
+            u.full_name,
+            COALESCE(sp.monthly_salary, 0) AS monthly_salary,
+            COALESCE((
+              SELECT SUM(c.remaining_balance)
+              FROM staff_credits c
+              WHERE c.user_id = u.user_id AND c.status = 'approved' AND c.remaining_balance > 0
+            ), 0) AS credit_balance,
+            COALESCE((
+              SELECT SUM(LEAST(c.remaining_balance, CASE WHEN COALESCE(c.monthly_deduction, 0) = 0 THEN c.remaining_balance ELSE c.monthly_deduction END))
+              FROM staff_credits c
+              WHERE c.user_id = u.user_id AND c.status = 'approved' AND c.remaining_balance > 0
+            ), 0) AS credit_deduction
+     FROM users u
+     JOIN staff_profiles sp ON sp.user_id = u.user_id
+     WHERE u.is_active = TRUE
+       AND u.role IN ('manager', 'cleaner')
+     ORDER BY u.role, u.full_name`
+  );
+  return rows.map((row) => {
+    const monthlySalary = num(row.monthly_salary);
+    const creditBalance = Math.max(0, num(row.credit_balance));
+    const creditDeduction = Math.min(monthlySalary, Math.max(0, num(row.credit_deduction)), creditBalance);
+    return {
+      userId: Number(row.user_id),
+      role: row.role,
+      fullName: row.full_name || row.role,
+      monthlySalary,
+      creditBalance,
+      creditDeduction,
+      netSalary: Math.max(0, monthlySalary - creditDeduction),
+    };
+  });
+}
+
 app.get("/api/monthly-closing/months", requireAuth, allow("admin"), async (_req, res) => {
   try {
     const rows = await query<{ month_key: string; month_label: string }>(
@@ -1964,7 +2050,8 @@ app.get("/api/monthly-closing/summary", requireAuth, allow("admin"), async (req,
     return;
   }
   try {
-    res.json(await closingSummary(month));
+    const [barbers, staff] = await Promise.all([closingSummary(month), staffClosingSummary()]);
+    res.json({ barbers, staff });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : "Failed to load closing summary" });
   }
@@ -2003,8 +2090,26 @@ app.get("/api/monthly-closing/history", requireAuth, allow("admin"), async (_req
        ORDER BY ms.year DESC, ms.month DESC, b.barber_code
        LIMIT 100`
     );
-    res.json(
-      rows.map((row) => ({
+    const staffRows = await query<{
+      role: string;
+      full_name: string | null;
+      month: number;
+      year: number;
+      monthly_salary: string;
+      credit_deduction: string;
+      net_salary: string;
+      paid_date: string | null;
+      status: string;
+    }>(
+      `SELECT u.role, u.full_name, s.month, s.year, s.monthly_salary, s.credit_deduction, s.net_salary,
+              TO_CHAR(s.paid_date, 'YYYY-MM-DD HH24:MI') AS paid_date, s.status
+       FROM staff_monthly_salaries s
+       JOIN users u ON s.user_id = u.user_id
+       ORDER BY s.year DESC, s.month DESC, u.role
+       LIMIT 100`
+    );
+    const history = [
+      ...rows.map((row) => ({
         barberCode: row.barber_code,
         barberName: row.full_name || row.barber_code,
         month: Number(row.month),
@@ -2016,8 +2121,22 @@ app.get("/api/monthly-closing/history", requireAuth, allow("admin"), async (_req
         netSalary: num(row.net_salary),
         paidDate: row.paid_date || "",
         status: row.status,
-      }))
-    );
+      })),
+      ...staffRows.map((row) => ({
+        barberCode: row.role.toUpperCase(),
+        barberName: row.full_name || row.role,
+        month: Number(row.month),
+        year: Number(row.year),
+        grossIncome: num(row.monthly_salary),
+        commission: num(row.monthly_salary),
+        recruitmentDeduction: 0,
+        creditDeduction: num(row.credit_deduction),
+        netSalary: num(row.net_salary),
+        paidDate: row.paid_date || "",
+        status: row.status,
+      })),
+    ].sort((a, b) => b.year - a.year || b.month - a.month || a.barberCode.localeCompare(b.barberCode));
+    res.json(history.slice(0, 100));
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : "Failed to load payment history" });
   }
@@ -2043,9 +2162,9 @@ app.post("/api/monthly-closing/process", requireAuth, allow("admin"), async (req
   const month = Number(monthStr);
   const client = await pool.connect();
   try {
-    const summary = await closingSummary(monthKey);
-    if (summary.length === 0) {
-      res.status(400).json({ error: "No barber data to process" });
+    const [summary, staffSummary] = await Promise.all([closingSummary(monthKey), staffClosingSummary()]);
+    if (summary.length === 0 && staffSummary.length === 0) {
+      res.status(400).json({ error: "No salary data to process" });
       return;
     }
     await client.query("BEGIN");
@@ -2093,10 +2212,23 @@ app.post("/api/monthly-closing/process", requireAuth, allow("admin"), async (req
         }
       }
     }
+    for (const person of staffSummary) {
+      const inserted = await client.query(
+        `INSERT INTO staff_monthly_salaries (
+           user_id, month, year, monthly_salary, credit_deduction, net_salary, paid_date, status
+         ) VALUES ($1, $2, $3, $4, $5, $6, NOW(), 'paid')
+         ON CONFLICT (user_id, month, year) DO NOTHING
+         RETURNING salary_id`,
+        [person.userId, month, year, person.monthlySalary, person.creditDeduction, person.netSalary]
+      );
+      if (inserted.rows.length > 0) {
+        await applyStaffCreditDeduction(client, person.userId, person.creditDeduction);
+      }
+    }
     await client.query("COMMIT");
     res.json({
       ok: true,
-      processed: summary.length,
+      processed: summary.length + staffSummary.length,
       totals: {
         barbers: summary.length,
         grossIncome: summary.reduce((s, r) => s + r.grossIncome, 0),
