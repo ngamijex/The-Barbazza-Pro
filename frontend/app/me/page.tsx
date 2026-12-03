@@ -163,8 +163,8 @@ export default function MePage() {
               <input
                 required
                 type="number"
-                min={0}
-                step={1000}
+                min={1}
+                step={1}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 disabled={busy}
