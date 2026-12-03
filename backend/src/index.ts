@@ -231,8 +231,194 @@ app.get("/api/dashboard/overview", requireAuth, allow("admin"), async (_req, res
   }
 });
 
+async function allTimePerformance(res: import("express").Response) {
+  const cacheKey = "perf:all:v1";
+  const cached = cacheGet<unknown>(cacheKey);
+  if (cached) {
+    fastGetHeaders(res, 15);
+    res.json(cached);
+    return;
+  }
+  const now = new Date();
+  const currentKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  const [salon, ranking, monthly, paidNetRows, staffPaidRows, staffMonths] = await Promise.all([
+    query<{ income: string; customers: string; expenses: string; days: string; first_day: string | null; last_day: string | null }>(
+      `SELECT
+         (SELECT COALESCE(SUM(amount),0) FROM transactions) AS income,
+         (SELECT COUNT(*)::int FROM transactions) AS customers,
+         (SELECT COALESCE(SUM(amount),0) FROM expenses) AS expenses,
+         (SELECT COUNT(DISTINCT transaction_date)::int FROM transactions) AS days,
+         (SELECT MIN(transaction_date) FROM transactions) AS first_day,
+         (SELECT MAX(transaction_date) FROM transactions) AS last_day`
+    ),
+    query<{
+      barber_id: number;
+      barber_code: string;
+      full_name: string | null;
+      customers: string;
+      earned: string;
+    }>(
+      `SELECT b.barber_id, b.barber_code, u.full_name,
+              COUNT(t.transaction_id)::int AS customers,
+              COALESCE(SUM(t.amount),0) AS earned
+       FROM barbers b
+       LEFT JOIN users u ON b.user_id = u.user_id
+       LEFT JOIN transactions t ON b.barber_id = t.barber_id
+       GROUP BY b.barber_id, b.barber_code, u.full_name
+       HAVING COUNT(t.transaction_id) > 0
+       ORDER BY earned DESC NULLS LAST`
+    ),
+    query<{
+      month: string;
+      label: string;
+      income: string;
+      customers: string;
+      operating_expenses: string;
+    }>(
+      `WITH bounds AS (
+         SELECT date_trunc('month', MIN(transaction_date))::date AS start_month,
+                date_trunc('month', GREATEST(MAX(transaction_date), CURRENT_DATE))::date AS end_month
+         FROM transactions
+       ),
+       months AS (
+         SELECT date_trunc('month', d)::date AS month_start
+         FROM bounds b
+         CROSS JOIN generate_series(b.start_month, b.end_month, INTERVAL '1 month') AS d
+         WHERE b.start_month IS NOT NULL
+       ),
+       income AS (
+         SELECT date_trunc('month', transaction_date)::date AS month_start,
+                COALESCE(SUM(amount),0) AS income,
+                COUNT(*)::int AS customers
+         FROM transactions
+         GROUP BY 1
+       ),
+       spend AS (
+         SELECT date_trunc('month', expense_date)::date AS month_start,
+                COALESCE(SUM(amount),0) AS expenses
+         FROM expenses
+         GROUP BY 1
+       )
+       SELECT TO_CHAR(m.month_start, 'YYYY-MM') AS month,
+              TO_CHAR(m.month_start, 'Mon YY') AS label,
+              COALESCE(i.income, 0) AS income,
+              COALESCE(i.customers, 0) AS customers,
+              COALESCE(s.expenses, 0) AS operating_expenses
+       FROM months m
+       LEFT JOIN income i ON i.month_start = m.month_start
+       LEFT JOIN spend s ON s.month_start = m.month_start
+       ORDER BY m.month_start`
+    ),
+    query<{ month: string; net_salaries: string }>(
+      `SELECT LPAD(year::text, 4, '0') || '-' || LPAD(month::text, 2, '0') AS month,
+              COALESCE(SUM(CASE WHEN net_salary > 0 THEN net_salary ELSE 0 END), 0) AS net_salaries
+       FROM monthly_salaries
+       GROUP BY year, month`
+    ),
+    query<{ role: string; net_salary: string }>(
+      `SELECT u.role, COALESCE(SUM(s.net_salary), 0) AS net_salary
+       FROM staff_monthly_salaries s
+       JOIN users u ON u.user_id = s.user_id
+       GROUP BY u.role`
+    ),
+    query<{ month: string; net_salary: string }>(
+      `SELECT LPAD(s.year::text, 4, '0') || '-' || LPAD(s.month::text, 2, '0') AS month,
+              COALESCE(SUM(s.net_salary), 0) AS net_salary
+       FROM staff_monthly_salaries s
+       GROUP BY s.year, s.month`
+    ),
+  ]);
+
+  const barberNetByMonth = new Map(paidNetRows.map((row) => [row.month, num(row.net_salaries)]));
+  if (!barberNetByMonth.has(currentKey)) {
+    const rows = await closingSummary(currentKey);
+    barberNetByMonth.set(
+      currentKey,
+      rows.reduce((sum, row) => sum + Math.max(0, row.netSalary), 0)
+    );
+  }
+  const staffPaidByMonth = new Map(staffMonths.map((row) => [row.month, num(row.net_salary)]));
+  let managerSalaries = staffPaidRows.filter((row) => row.role === "manager").reduce((sum, row) => sum + num(row.net_salary), 0);
+  let cleanerSalaries = staffPaidRows.filter((row) => row.role === "cleaner").reduce((sum, row) => sum + num(row.net_salary), 0);
+  if (!staffPaidByMonth.has(currentKey)) {
+    const live = await staffNetSalaryTotal();
+    managerSalaries += live.managerSalaries;
+    cleanerSalaries += live.cleanerSalaries;
+    staffPaidByMonth.set(currentKey, live.staffSalaries);
+  }
+
+  const income = num(salon[0]?.income);
+  const operatingExpenses = num(salon[0]?.expenses);
+  const barberSalaries = [...barberNetByMonth.values()].reduce((sum, value) => sum + value, 0);
+  const staffSalaries = managerSalaries + cleanerSalaries;
+  const totalSalaries = barberSalaries + staffSalaries;
+  const expenses = operatingExpenses + totalSalaries;
+  const days = num(salon[0]?.days);
+  const payload = {
+    month: "all",
+    scope: "all" as const,
+    salon: {
+      income,
+      customers: num(salon[0]?.customers),
+      operatingExpenses,
+      barberSalaries,
+      managerSalaries,
+      cleanerSalaries,
+      staffSalaries,
+      totalSalaries,
+      expenses,
+      profit: income - expenses,
+      days,
+      avgDaily: income / Math.max(1, days),
+      firstDay: salon[0]?.first_day ? isoDate(salon[0].first_day) : "",
+      lastDay: salon[0]?.last_day ? isoDate(salon[0].last_day) : "",
+    },
+    ranking: ranking.map((row, index) => ({
+      rank: index + 1,
+      barberId: Number(row.barber_id),
+      code: row.barber_code,
+      name: row.full_name || row.barber_code,
+      customers: num(row.customers),
+      earned: num(row.earned),
+      share: income > 0 ? Math.round((num(row.earned) / income) * 1000) / 10 : 0,
+    })),
+    trend: [] as { date: string; total: number }[],
+    monthlyTrend: monthly.map((row) => {
+      const monthIncome = num(row.income);
+      const operating = num(row.operating_expenses);
+      const barberNet = barberNetByMonth.get(row.month) ?? 0;
+      const staffNet = staffPaidByMonth.get(row.month) ?? 0;
+      const salaries = barberNet + staffNet;
+      const monthExpenses = operating + salaries;
+      return {
+        month: row.month,
+        label: row.label.trim(),
+        income: monthIncome,
+        customers: num(row.customers),
+        operatingExpenses: operating,
+        barberSalaries: barberNet,
+        staffSalaries: staffNet,
+        totalSalaries: salaries,
+        expenses: monthExpenses,
+        profit: monthIncome - monthExpenses,
+      };
+    }),
+  };
+  cacheSet(cacheKey, payload, 20_000);
+  fastGetHeaders(res, 15);
+  res.json(payload);
+}
+
 app.get("/api/dashboard/performance", requireAuth, allow("admin", "manager"), async (req, res) => {
   const month = String(req.query.month || new Date().toISOString().slice(0, 7));
+  if (month === "all") {
+    try {
+      await allTimePerformance(res);
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to load performance" });
+    }
+    return;
+  }
   const { start, end } = monthBounds(month);
   const historyStart = monthsBackStart(month, 11);
   try {
@@ -349,6 +535,7 @@ app.get("/api/dashboard/performance", requireAuth, allow("admin", "manager"), as
     const days = num(salon[0]?.days);
     const payload = {
       month: start.slice(0, 7),
+      scope: "month" as const,
       salon: {
         income,
         customers: num(salon[0]?.customers),
@@ -437,8 +624,11 @@ app.get("/api/dashboard/barber", requireAuth, allow("admin"), async (req, res) =
     res.status(400).json({ error: "Select a barber" });
     return;
   }
-  const { start, end } = monthBounds(month);
-  const historyStart = monthsBackStart(month, 11);
+  const allTime = month === "all";
+  const { start, end } = allTime
+    ? { start: "2000-01-01", end: "2100-01-01" }
+    : monthBounds(month);
+  const historyStart = allTime ? start : monthsBackStart(month, 11);
   try {
     const rows = await query<{
       full_name: string | null;
@@ -462,35 +652,68 @@ app.get("/api/dashboard/barber", requireAuth, allow("admin"), async (req, res) =
       [start, end, barberId]
     );
     const [trend, monthly] = await Promise.all([
-      query<{ day: string; total: string }>(
-        `SELECT transaction_date AS day, COALESCE(SUM(amount),0) AS total
-         FROM transactions
-         WHERE barber_id = $1 AND transaction_date BETWEEN $2 AND $3
-         GROUP BY transaction_date ORDER BY transaction_date`,
-        [barberId, start, end]
-      ),
-      query<{ month: string; label: string; earned: string; customers: string }>(
-        `WITH months AS (
-           SELECT date_trunc('month', d)::date AS month_start
-           FROM generate_series($1::date, $2::date, INTERVAL '1 month') AS d
-         ),
-         earned AS (
-           SELECT date_trunc('month', transaction_date)::date AS month_start,
-                  COALESCE(SUM(amount),0) AS earned,
-                  COUNT(*)::int AS customers
-           FROM transactions
-           WHERE barber_id = $3 AND transaction_date BETWEEN $1 AND $2
-           GROUP BY 1
-         )
-         SELECT TO_CHAR(m.month_start, 'YYYY-MM') AS month,
-                TO_CHAR(m.month_start, 'Mon YY') AS label,
-                COALESCE(e.earned, 0) AS earned,
-                COALESCE(e.customers, 0) AS customers
-         FROM months m
-         LEFT JOIN earned e ON e.month_start = m.month_start
-         ORDER BY m.month_start`,
-        [historyStart, end, barberId]
-      ),
+      allTime
+        ? Promise.resolve([] as { day: string; total: string }[])
+        : query<{ day: string; total: string }>(
+            `SELECT transaction_date AS day, COALESCE(SUM(amount),0) AS total
+             FROM transactions
+             WHERE barber_id = $1 AND transaction_date BETWEEN $2 AND $3
+             GROUP BY transaction_date ORDER BY transaction_date`,
+            [barberId, start, end]
+          ),
+      allTime
+        ? query<{ month: string; label: string; earned: string; customers: string }>(
+            `WITH bounds AS (
+               SELECT date_trunc('month', MIN(transaction_date))::date AS start_month,
+                      date_trunc('month', MAX(transaction_date))::date AS end_month
+               FROM transactions
+               WHERE barber_id = $1
+             ),
+             months AS (
+               SELECT date_trunc('month', d)::date AS month_start
+               FROM bounds b
+               CROSS JOIN generate_series(b.start_month, b.end_month, INTERVAL '1 month') AS d
+               WHERE b.start_month IS NOT NULL
+             ),
+             earned AS (
+               SELECT date_trunc('month', transaction_date)::date AS month_start,
+                      COALESCE(SUM(amount),0) AS earned,
+                      COUNT(*)::int AS customers
+               FROM transactions
+               WHERE barber_id = $1
+               GROUP BY 1
+             )
+             SELECT TO_CHAR(m.month_start, 'YYYY-MM') AS month,
+                    TO_CHAR(m.month_start, 'Mon YY') AS label,
+                    COALESCE(e.earned, 0) AS earned,
+                    COALESCE(e.customers, 0) AS customers
+             FROM months m
+             LEFT JOIN earned e ON e.month_start = m.month_start
+             ORDER BY m.month_start`,
+            [barberId]
+          )
+        : query<{ month: string; label: string; earned: string; customers: string }>(
+            `WITH months AS (
+               SELECT date_trunc('month', d)::date AS month_start
+               FROM generate_series($1::date, $2::date, INTERVAL '1 month') AS d
+             ),
+             earned AS (
+               SELECT date_trunc('month', transaction_date)::date AS month_start,
+                      COALESCE(SUM(amount),0) AS earned,
+                      COUNT(*)::int AS customers
+               FROM transactions
+               WHERE barber_id = $3 AND transaction_date BETWEEN $1 AND $2
+               GROUP BY 1
+             )
+             SELECT TO_CHAR(m.month_start, 'YYYY-MM') AS month,
+                    TO_CHAR(m.month_start, 'Mon YY') AS label,
+                    COALESCE(e.earned, 0) AS earned,
+                    COALESCE(e.customers, 0) AS customers
+             FROM months m
+             LEFT JOIN earned e ON e.month_start = m.month_start
+             ORDER BY m.month_start`,
+            [historyStart, end, barberId]
+          ),
     ]);
     const row = rows[0];
     res.json({

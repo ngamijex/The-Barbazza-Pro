@@ -46,7 +46,10 @@ type Perf = {
     profit: number;
     days: number;
     avgDaily: number;
+    firstDay?: string;
+    lastDay?: string;
   };
+  scope?: "month" | "all";
   ranking: Ranking[];
   trend: { date: string; total: number }[];
   monthlyTrend: MonthlyPoint[];
@@ -80,6 +83,7 @@ export default function PerformancePage() {
     });
   }, []);
   const [month, setMonth] = useState(months[0].value);
+  const allTime = month === "all";
   const [face, setFace] = useState<"salon" | "barber">("salon");
   const [data, setData] = useState<Perf | null>(null);
   const [barbers, setBarbers] = useState<Barber[]>([]);
@@ -98,14 +102,16 @@ export default function PerformancePage() {
 
   return (
     <Shell>
-      <Panel title="Monthly Performance Analytics" className="admin-card">
+      <Panel title="Performance" className="admin-card">
         <p style={{ fontSize: "0.9rem", color: "var(--barbazza-cream)", marginBottom: "var(--space-4)" }}>
-          Select a month and switch between barbershop overview and a specific barber&apos;s monthly performance.
+          Pick a month, or Overall for every customer and every franc since the shop opened. Then switch between the
+          barbershop and one barber.
         </p>
         <div className="form-grid form-grid-2">
           <div className="form-group">
             <label>Select Month</label>
             <select value={month} onChange={(e) => setMonth(e.target.value)}>
+              <option value="all">Overall — all time</option>
               {months.map((item) => (
                 <option key={item.value} value={item.value}>
                   {item.label}
@@ -128,7 +134,7 @@ export default function PerformancePage() {
       </Panel>
 
       {face === "salon" && data ? (
-        <Panel title="Barbershop Performance" className="admin-card">
+        <Panel title={allTime ? "Barbershop — all time" : "Barbershop Performance"} className="admin-card">
           <div className="daily-summary">
             <Kpi label="Total Customers" value={String(data.salon.customers)} />
             <Kpi label="Total Income" value={money(data.salon.income)} />
@@ -143,15 +149,19 @@ export default function PerformancePage() {
             <Kpi label="Avg Daily Income" value={money(data.salon.avgDaily)} />
           </div>
           <p style={{ marginTop: "var(--space-3)", fontSize: "0.85rem", color: "var(--barbazza-cream)" }}>
+            {allTime && data.salon.firstDay
+              ? `From ${data.salon.firstDay} through ${data.salon.lastDay}. `
+              : ""}
             Barber net salaries sum only <strong>positive</strong> Net Salary rows from Barbers Payment Summary
             (what the shop pays out; negatives are excluded). Manager and cleaner nets use fixed salary minus
             approved credit deductions. Total expenses = operating costs + all net salaries.
           </p>
 
-          <h4 style={{ marginTop: "var(--space-6)" }}>Performance Over Months</h4>
+          <h4 style={{ marginTop: "var(--space-6)" }}>{allTime ? "Every month" : "Performance Over Months"}</h4>
           <p style={{ fontSize: "0.85rem", color: "var(--barbazza-cream)", marginBottom: "var(--space-3)" }}>
-            Last 12 months ending in the selected month — income, total expenses (ops + all net salaries), and shop
-            takeaway.
+            {allTime
+              ? "Every month on record — income, total expenses (ops + all net salaries), and shop takeaway."
+              : "Last 12 months ending in the selected month — income, total expenses (ops + all net salaries), and shop takeaway."}
           </p>
           <div style={{ height: 320 }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -178,17 +188,21 @@ export default function PerformancePage() {
             </ResponsiveContainer>
           </div>
 
-          <h4 style={{ marginTop: "var(--space-6)" }}>Income Trend - Selected Month</h4>
-          <div style={{ height: 280 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.trend}>
-                <XAxis dataKey="date" hide />
-                <Tooltip formatter={(value) => money(Number(value))} />
-                <Area dataKey="total" stroke="#0a0a0a" fill="rgba(10,10,10,0.08)" strokeWidth={2} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-          <h4 style={{ marginTop: "var(--space-6)" }}>Barber Rankings - Selected Month</h4>
+          {allTime ? null : (
+            <>
+              <h4 style={{ marginTop: "var(--space-6)" }}>Income Trend - Selected Month</h4>
+              <div style={{ height: 280 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={data.trend}>
+                    <XAxis dataKey="date" hide />
+                    <Tooltip formatter={(value) => money(Number(value))} />
+                    <Area dataKey="total" stroke="#0a0a0a" fill="rgba(10,10,10,0.08)" strokeWidth={2} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </>
+          )}
+          <h4 style={{ marginTop: "var(--space-6)" }}>{allTime ? "Barber Rankings — all time" : "Barber Rankings - Selected Month"}</h4>
           <table className="data-table">
             <thead>
               <tr>
@@ -238,9 +252,9 @@ export default function PerformancePage() {
                 <Kpi label="Days worked" value={String(barber.days)} />
               </div>
 
-              <h4 style={{ marginTop: "var(--space-6)" }}>Performance Over Months</h4>
+              <h4 style={{ marginTop: "var(--space-6)" }}>{allTime ? "Every month" : "Performance Over Months"}</h4>
               <p style={{ fontSize: "0.85rem", color: "var(--barbazza-cream)", marginBottom: "var(--space-3)" }}>
-                Last 12 months of earnings for {barber.name}.
+                {allTime ? `All earnings for ${barber.name}.` : `Last 12 months of earnings for ${barber.name}.`}
               </p>
               <div style={{ height: 280 }}>
                 <ResponsiveContainer width="100%" height="100%">
@@ -260,17 +274,21 @@ export default function PerformancePage() {
                 </ResponsiveContainer>
               </div>
 
-              <h4 style={{ marginTop: "var(--space-6)" }}>Daily trend - Selected Month</h4>
-              <div style={{ height: 240, marginTop: "var(--space-3)" }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={barber.trend}>
-                    <XAxis dataKey="date" hide />
-                    <YAxis hide />
-                    <Tooltip formatter={(value) => money(Number(value))} />
-                    <Bar dataKey="total" fill="#0a0a0a" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              {allTime ? null : (
+                <>
+                  <h4 style={{ marginTop: "var(--space-6)" }}>Daily trend - Selected Month</h4>
+                  <div style={{ height: 240, marginTop: "var(--space-3)" }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={barber.trend}>
+                        <XAxis dataKey="date" hide />
+                        <YAxis hide />
+                        <Tooltip formatter={(value) => money(Number(value))} />
+                        <Bar dataKey="total" fill="#0a0a0a" />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </>
+              )}
             </>
           ) : null}
         </Panel>
