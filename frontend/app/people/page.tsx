@@ -149,19 +149,30 @@ export default function PeoplePage() {
     }
   }
 
-  async function deleteUser(person: UserRow) {
-    if (!confirm(`Delete / deactivate ${person.fullName}? They will no longer be able to sign in.`)) return;
+  async function setActive(person: UserRow, active: boolean) {
+    const verb = active ? "Activate" : "Deactivate";
+    if (!confirm(`${verb} ${person.fullName}? ${active ? "They will be able to sign in again." : "They will no longer be able to sign in."}`)) return;
     setBusy(true);
     try {
-      await api(`/api/users/${person.id}`, { method: "DELETE" });
-      if (editing?.id === person.id) {
-        setEditing(null);
-        setFormOpen(false);
-      }
-      setMessage("User deactivated.");
+      await api(`/api/users/${person.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          fullName: person.fullName,
+          role: person.role,
+          email: person.email,
+          phone: person.phone,
+          active,
+          commissionRate: person.commissionRate,
+          recruitmentAdvance: person.recruitmentAdvance,
+          monthlyDeduction: person.monthlyDeduction,
+          monthlySalary: person.monthlySalary,
+        }),
+      });
+      if (editing?.id === person.id) setEditing({ ...person, active });
+      setMessage(active ? "User activated." : "User deactivated.");
       void load();
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Could not delete user");
+      setMessage(err instanceof Error ? err.message : `Could not ${verb.toLowerCase()} user`);
     } finally {
       setBusy(false);
     }
@@ -225,10 +236,14 @@ export default function PeoplePage() {
                       Edit
                     </BusyButton>
                     {person.active ? (
-                      <BusyButton variant="danger" onClick={() => deleteUser(person)} busy={busy}>
-                        Delete
+                      <BusyButton variant="danger" onClick={() => setActive(person, false)} busy={busy}>
+                        Deactivate
                       </BusyButton>
-                    ) : null}
+                    ) : (
+                      <BusyButton variant="primary" onClick={() => setActive(person, true)} busy={busy}>
+                        Activate
+                      </BusyButton>
+                    )}
                   </td>
                 </tr>
               ))
@@ -355,6 +370,19 @@ export default function PeoplePage() {
                     </p>
                   ) : null}
                 </>
+              ) : null}
+              {editing ? (
+                <div className="form-group">
+                  <label>Status</label>
+                  <select
+                    value={editing.active ? "1" : "0"}
+                    onChange={(e) => setEditing({ ...editing, active: e.target.value === "1" })}
+                    disabled={busy}
+                  >
+                    <option value="1">Active</option>
+                    <option value="0">Deactivated</option>
+                  </select>
+                </div>
               ) : null}
               {needsSalary(role) ? (
                 <div className="form-group">

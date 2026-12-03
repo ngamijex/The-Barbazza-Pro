@@ -80,6 +80,21 @@ export default function ExpenseCategoriesPage() {
     }
   }
 
+  async function activate(row: Category) {
+    setBusy(true);
+    try {
+      await api(`/api/categories/${row.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ name: row.name, description: row.description, active: true }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not activate");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function deactivate(id: number) {
     if (!confirm("Deactivate this category?")) return;
     setBusy(true);
@@ -136,9 +151,13 @@ export default function ExpenseCategoriesPage() {
                     </BusyButton>
                     {row.active ? (
                       <BusyButton variant="danger" onClick={() => deactivate(row.id)} busy={busy}>
-                        Delete
+                        Deactivate
                       </BusyButton>
-                    ) : null}
+                    ) : (
+                      <BusyButton variant="primary" onClick={() => activate(row)} busy={busy}>
+                        Activate
+                      </BusyButton>
+                    )}
                   </td>
                 </tr>
               ))

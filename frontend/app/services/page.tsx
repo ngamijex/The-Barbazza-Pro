@@ -102,6 +102,26 @@ export default function ServicesPage() {
     }
   }
 
+  async function activate(service: Service) {
+    setBusy(true);
+    try {
+      await api(`/api/services/${service.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: service.name,
+          price: service.price,
+          description: service.description,
+          active: true,
+        }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not activate");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Shell>
       {error && !formOpen ? <div className="alert alert-danger">{error}</div> : null}
@@ -147,9 +167,13 @@ export default function ServicesPage() {
                     </BusyButton>
                     {service.active ? (
                       <BusyButton variant="danger" onClick={() => deactivate(service.id)} busy={busy}>
-                        Delete
+                        Deactivate
                       </BusyButton>
-                    ) : null}
+                    ) : (
+                      <BusyButton variant="primary" onClick={() => activate(service)} busy={busy}>
+                        Activate
+                      </BusyButton>
+                    )}
                   </td>
                 </tr>
               ))

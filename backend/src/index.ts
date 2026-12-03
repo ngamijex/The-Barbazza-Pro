@@ -1298,6 +1298,10 @@ app.put("/api/users/:id", requireAuth, allow("admin"), async (req, res) => {
     res.status(400).json({ error: "Monthly salary must be a valid amount" });
     return;
   }
+  if (!parsed.data.active && userId === req.user!.userId) {
+    res.status(400).json({ error: "You cannot deactivate your own account" });
+    return;
+  }
   try {
     await query(
       `UPDATE users SET full_name = $1, email = $2, phone = $3, role = $4, is_active = $5 WHERE user_id = $6`,
