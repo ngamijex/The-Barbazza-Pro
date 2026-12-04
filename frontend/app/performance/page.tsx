@@ -65,6 +65,11 @@ type BarberPerf = {
 };
 type Barber = { id: number; code: string; name: string };
 
+function profitMargin(profit: number, income: number) {
+  if (!income) return "0%";
+  return `${((profit / income) * 100).toFixed(1)}%`;
+}
+
 function shortMoney(value: number) {
   if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
   if (Math.abs(value) >= 1_000) return `${Math.round(value / 1_000)}k`;
@@ -145,6 +150,7 @@ export default function PerformancePage() {
             <Kpi label="Total Salaries" value={money(data.salon.totalSalaries ?? data.salon.barberSalaries ?? 0)} />
             <Kpi label="Total Expenses" value={money(data.salon.expenses)} />
             <Kpi label="Shop Takeaway" value={money(data.salon.profit)} />
+            <Kpi label="Profit Margin" value={profitMargin(data.salon.profit, data.salon.income)} />
             <Kpi label="Days Worked" value={String(data.salon.days)} />
             <Kpi label="Avg Daily Income" value={money(data.salon.avgDaily)} />
           </div>
@@ -154,7 +160,8 @@ export default function PerformancePage() {
               : ""}
             Barber net salaries sum only <strong>positive</strong> Net Salary rows from Barbers Payment Summary
             (what the shop pays out; negatives are excluded). Manager and cleaner nets use fixed salary minus
-            approved credit deductions. Total expenses = operating costs + all net salaries.
+            approved credit deductions. Total expenses = operating costs + all net salaries. Profit margin is shop
+            takeaway divided by income.
           </p>
 
           <h4 style={{ marginTop: "var(--space-6)" }}>{allTime ? "Every month" : "Performance Over Months"}</h4>

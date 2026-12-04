@@ -86,6 +86,11 @@ type StaffHome = {
 
 type Option = { id: number; name: string; price?: number; code?: string; active?: boolean };
 
+function profitMargin(profit: number, income: number) {
+  if (!income) return "0%";
+  return `${((profit / income) * 100).toFixed(1)}%`;
+}
+
 export default function HomePage() {
   const user = useSession();
   const [ops, setOps] = useState<Operations | null>(null);
@@ -455,6 +460,7 @@ export default function HomePage() {
               <Kpi label="Weekly Customers" value={String(overview.week.customers)} />
               <Kpi label="Weekly Expenses" value={money(overview.week.expenses)} />
               <Kpi label="Net Profit" value={money(overview.week.profit)} />
+              <Kpi label="Profit Margin" value={profitMargin(overview.week.profit, overview.week.income)} />
             </div>
           </Panel>
           <Panel title="This Month Performance" className="admin-card">
@@ -463,6 +469,7 @@ export default function HomePage() {
               <Kpi label="Monthly Customers" value={String(overview.month.customers)} />
               <Kpi label="Monthly Expenses" value={money(overview.month.expenses)} />
               <Kpi label="Net Profit" value={money(overview.month.profit)} />
+              <Kpi label="Profit Margin" value={profitMargin(overview.month.profit, overview.month.income)} />
               <Kpi label="Avg Daily Income" value={money(overview.month.avgDaily)} />
             </div>
           </Panel>
