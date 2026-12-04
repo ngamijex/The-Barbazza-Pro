@@ -21,8 +21,16 @@ declare global {
 
 const secret = () => process.env.JWT_SECRET || "barbazza-dev-secret-change-me";
 
+/** Stay signed in across closed days. Each visit renews it before this window ends. */
 export function signToken(user: AuthUser) {
-  return jwt.sign(user, secret(), { expiresIn: "12h" });
+  return jwt.sign(user, secret(), { expiresIn: "30d" });
+}
+
+export function tokenNeedsRenewal(token: string) {
+  const decoded = jwt.decode(token);
+  if (!decoded || typeof decoded === "string" || !decoded.exp) return true;
+  const msLeft = decoded.exp * 1000 - Date.now();
+  return msLeft < 7 * 24 * 60 * 60 * 1000;
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {

@@ -44,13 +44,7 @@ export function forceLogin() {
   if (redirectingToLogin) return;
   if (window.location.pathname === "/staff") return;
   redirectingToLogin = true;
-  clearApiCache();
-  try {
-    localStorage.removeItem("barbazza_token");
-    localStorage.removeItem("barbazza_user");
-  } catch {
-    /* ignore */
-  }
+  clearSession();
   window.location.replace("/staff");
 }
 
@@ -121,12 +115,39 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return request;
 }
 
+export function clearSession() {
+  clearApiCache();
+  try {
+    localStorage.removeItem("barbazza_token");
+    localStorage.removeItem("barbazza_user");
+  } catch {
+    /* ignore */
+  }
+}
+
+/** True only when a saved token still has time left. Expired tokens must not open the app. */
+export function sessionTokenValid(): boolean {
+  if (typeof window === "undefined") return false;
+  const token = localStorage.getItem("barbazza_token");
+  if (!token) return false;
+  const parts = token.split(".");
+  if (parts.length < 2) return false;
+  try {
+    const json = atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"));
+    const payload = JSON.parse(json) as { exp?: number };
+    if (!payload.exp) return false;
+    return payload.exp * 1000 > Date.now() + 15_000;
+  } catch {
+    return false;
+  }
+}
+
 export function readSession(): SessionUser | null {
   if (typeof window === "undefined") return null;
   try {
+    if (!sessionTokenValid()) return null;
     const raw = localStorage.getItem("barbazza_user");
-    const token = localStorage.getItem("barbazza_token");
-    if (!raw || !token) return null;
+    if (!raw) return null;
     return JSON.parse(raw) as SessionUser;
   } catch {
     return null;

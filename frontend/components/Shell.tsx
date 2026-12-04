@@ -20,7 +20,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { clearApiCache, readSession, Role, SessionUser } from "@/lib/api";
+import { api, clearSession, readSession, Role, SessionUser, sessionTokenValid } from "@/lib/api";
 import { wakeApi } from "@/lib/wakeApi";
 import { AppBootSkeleton, PageSkeleton } from "@/components/Skeleton";
 
@@ -77,13 +77,35 @@ export function useSession() {
   const [user, setUser] = useState<SessionUser | null>(null);
 
   useEffect(() => {
-    wakeApi();
-    const session = readSession();
-    if (!session) {
-      router.replace("/staff");
-      return;
-    }
-    setUser(session);
+    let cancelled = false;
+    (async () => {
+      await wakeApi();
+      if (!sessionTokenValid()) {
+        clearSession();
+        router.replace("/staff");
+        return;
+      }
+      try {
+        const me = await api<{ user: SessionUser; token?: string }>("/api/auth/me");
+        if (cancelled) return;
+        if (me.token) localStorage.setItem("barbazza_token", me.token);
+        localStorage.setItem("barbazza_user", JSON.stringify(me.user));
+        setUser(me.user);
+      } catch {
+        if (cancelled) return;
+        // Server was slow or down, and the saved token has not expired: stay in.
+        const session = readSession();
+        if (session) {
+          setUser(session);
+          return;
+        }
+        clearSession();
+        router.replace("/staff");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   return user;
@@ -118,8 +140,7 @@ export function Shell({
     user.role === "admin" ? "admin-tabs role-tabs desktop-tabs" : user.role === "manager" ? "manager-tabs role-tabs desktop-tabs" : "role-tabs desktop-tabs";
 
   function signOut() {
-    clearApiCache();
-    localStorage.clear();
+    clearSession();
     router.replace("/staff");
   }
 

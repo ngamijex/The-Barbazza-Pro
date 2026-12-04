@@ -2,7 +2,7 @@ import "dotenv/config";
 import cors from "cors";
 import express from "express";
 import { z } from "zod";
-import { allow, AuthUser, requireAuth, signToken } from "./auth";
+import { allow, AuthUser, requireAuth, signToken, tokenNeedsRenewal } from "./auth";
 import { pool, isoDate, num, query, cacheGet, cacheSet, cacheDel } from "./db";
 import { ensurePublicSchema } from "./publicSchema";
 import { publicApi } from "./publicApi";
@@ -130,8 +130,43 @@ app.post("/api/auth/login", async (req, res) => {
   }
 });
 
-app.get("/api/auth/me", requireAuth, (req, res) => {
-  res.json({ user: req.user });
+app.get("/api/auth/me", requireAuth, async (req, res) => {
+  try {
+    const rows = await query<{
+      user_id: number;
+      username: string;
+      full_name: string;
+      role: AuthUser["role"];
+      barber_id: number | null;
+    }>(
+      `SELECT u.user_id, u.username, u.full_name, u.role, b.barber_id
+       FROM users u
+       LEFT JOIN barbers b ON b.user_id = u.user_id AND b.is_active = TRUE
+       WHERE u.user_id = $1 AND u.is_active = TRUE
+       LIMIT 1`,
+      [req.user!.userId]
+    );
+    const user = rows[0];
+    if (!user) {
+      res.status(401).json({ error: "Session expired" });
+      return;
+    }
+    const authUser: AuthUser = {
+      userId: Number(user.user_id),
+      username: user.username,
+      fullName: user.full_name,
+      role: user.role,
+      barberId: user.barber_id != null ? Number(user.barber_id) : null,
+    };
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    res.json({
+      user: authUser,
+      token: token && tokenNeedsRenewal(token) ? signToken(authUser) : undefined,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : "Could not restore session" });
+  }
 });
 
 app.get("/api/dashboard/overview", requireAuth, allow("admin"), async (_req, res) => {

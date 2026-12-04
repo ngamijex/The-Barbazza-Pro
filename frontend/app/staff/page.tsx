@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
-import { api, SessionUser } from "@/lib/api";
+import { api, clearSession, SessionUser, sessionTokenValid } from "@/lib/api";
 import { wakeApi } from "@/lib/wakeApi";
 
 /** Exact Shiny login layout from app.R */
@@ -19,8 +19,10 @@ export default function LoginPage() {
   useEffect(() => {
     wakeApi();
     router.prefetch("/home");
-    if (localStorage.getItem("barbazza_token")) {
+    if (sessionTokenValid()) {
       window.location.replace("/home");
+    } else {
+      clearSession();
     }
   }, [router]);
 
