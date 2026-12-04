@@ -385,6 +385,8 @@ body:has(.public-shell) h4 {
 
 .barber-reel {
   overflow: hidden;
+  margin-left: -1.25rem;
+  margin-right: -1.25rem;
   padding: 0.35rem 0 0.6rem;
   /* Fade only across the content margin, not the edges of the screen. */
   -webkit-mask-image: linear-gradient(
@@ -1013,6 +1015,11 @@ body:has(.public-shell) h4 {
   .public-section {
     padding-left: 1.75rem;
     padding-right: 1.75rem;
+  }
+
+  .barber-reel {
+    margin-left: -1.75rem;
+    margin-right: -1.75rem;
   }
 
   .public-split {
