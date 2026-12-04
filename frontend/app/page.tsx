@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { BarberReel } from "@/components/public/BarberReel";
 import { BookingModal } from "@/components/public/BookingModal";
-import { PublicShell, Stars } from "@/components/public/PublicShell";
+import { PublicShell } from "@/components/public/PublicShell";
 import { withBarberPortrait } from "@/lib/barberPortraits";
-import { mediaSrc, PublicBarber, publicApi } from "@/lib/publicApi";
+import { PublicBarber, publicApi } from "@/lib/publicApi";
 import { PublicShop, SHOP_FALLBACK, telHref } from "@/lib/shop";
 
 export default function PublicHomePage() {
@@ -17,7 +18,7 @@ export default function PublicHomePage() {
 
   useEffect(() => {
     publicApi<PublicBarber[]>("/barbers")
-      .then((rows) => setBarbers(rows.map(withBarberPortrait).slice(0, 3)))
+      .then((rows) => setBarbers(rows.map(withBarberPortrait)))
       .catch(() => setBarbers([]));
     publicApi<PublicShop>("/shop")
       .then(setShop)
@@ -120,43 +121,9 @@ export default function PublicHomePage() {
       </section>
 
       <section className="public-section" style={{ paddingTop: 0 }}>
-        <h2>Featured chairs</h2>
-        <p className="lede">Meet the barbers, see their craft, and book a time that works for you.</p>
-        <div className="barber-grid">
-          {barbers.map((barber) => (
-            <article key={barber.id} className="barber-card barber-card--rich">
-              <div className="barber-card-media" style={{ backgroundImage: `url(${mediaSrc(barber.coverUrl)})` }}>
-                <div className="barber-card-avatar" style={{ backgroundImage: `url(${mediaSrc(barber.avatarUrl)})` }} />
-              </div>
-              <div className="barber-card-body">
-                <h3>{barber.name}</h3>
-                <p className="barber-slogan">{barber.slogan}</p>
-                <div className="action-chips">
-                  {barber.actions.slice(0, 3).map((action) => (
-                    <span key={action}>{action}</span>
-                  ))}
-                </div>
-                <div className="barber-meta">
-                  <Stars value={barber.rating} />
-                  <span>{barber.clients90d} clients · 90d</span>
-                </div>
-                <div className="barber-card-actions">
-                  <Link href={`/team/${barber.id}`} className="btn-ghost-dark">
-                    View details
-                  </Link>
-                  <button
-                    type="button"
-                    className="btn-ink"
-                    style={{ background: "var(--ink)", color: "#fff", border: "none" }}
-                    onClick={() => setBookBarber(barber)}
-                  >
-                    Book
-                  </button>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
+        <h2>The chairs</h2>
+        <p className="lede">Every barber, drifting across the shop. Pause on a chair, open the profile, or book.</p>
+        <BarberReel barbers={barbers} onBook={setBookBarber} />
         {barbers.length === 0 ? (
           <p style={{ color: "var(--mute)" }}>Barbers will appear here once the shop roster is active.</p>
         ) : null}
