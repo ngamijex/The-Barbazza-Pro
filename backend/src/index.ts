@@ -195,6 +195,16 @@ app.get("/api/dashboard/overview", requireAuth, allow("admin"), async (_req, res
     const income = num(month[0]?.income);
     const expenses = num(month[0]?.expenses);
     const days = Math.max(1, num(month[0]?.days));
+    const [ownerWeek, ownerMonth] = await Promise.all([
+      query<{ total: string }>(
+        `SELECT COALESCE(SUM(amount),0) AS total FROM owner_expenses
+         WHERE expense_date >= ${BUSINESS_DATE_SQL} - INTERVAL '7 days'`
+      ),
+      query<{ total: string }>(
+        `SELECT COALESCE(SUM(amount),0) AS total FROM owner_expenses
+         WHERE expense_date >= date_trunc('month', ${BUSINESS_DATE_SQL})`
+      ),
+    ]);
     const [trend, topBarbers, recentActivity] = await Promise.all([
       query<{ day: string; total: string }>(
         `SELECT transaction_date AS day, COALESCE(SUM(amount),0) AS total
@@ -238,12 +248,14 @@ app.get("/api/dashboard/overview", requireAuth, allow("admin"), async (_req, res
         income: num(week[0]?.income),
         customers: num(week[0]?.customers),
         expenses: num(week[0]?.expenses),
+        otherExpenses: num(ownerWeek[0]?.total),
         profit: num(week[0]?.income) - num(week[0]?.expenses),
       },
       month: {
         income,
         customers: num(month[0]?.customers),
         expenses,
+        otherExpenses: num(ownerMonth[0]?.total),
         profit: income - expenses,
         avgDaily: income / days,
       },
@@ -267,7 +279,7 @@ app.get("/api/dashboard/overview", requireAuth, allow("admin"), async (_req, res
 });
 
 async function allTimePerformance(res: import("express").Response) {
-  const cacheKey = "perf:all:v1";
+  const cacheKey = "perf:all:v2";
   const cached = cacheGet<unknown>(cacheKey);
   if (cached) {
     fastGetHeaders(res, 15);
@@ -384,6 +396,8 @@ async function allTimePerformance(res: import("express").Response) {
 
   const income = num(salon[0]?.income);
   const operatingExpenses = num(salon[0]?.expenses);
+  const ownerRows = await query<{ total: string }>(`SELECT COALESCE(SUM(amount),0) AS total FROM owner_expenses`);
+  const otherExpenses = num(ownerRows[0]?.total);
   const barberSalaries = [...barberNetByMonth.values()].reduce((sum, value) => sum + value, 0);
   const staffSalaries = managerSalaries + cleanerSalaries;
   const totalSalaries = barberSalaries + staffSalaries;
@@ -402,6 +416,7 @@ async function allTimePerformance(res: import("express").Response) {
       staffSalaries,
       totalSalaries,
       expenses,
+      otherExpenses,
       profit: income - expenses,
       days,
       avgDaily: income / Math.max(1, days),
@@ -457,7 +472,7 @@ app.get("/api/dashboard/performance", requireAuth, allow("admin", "manager"), as
   const { start, end } = monthBounds(month);
   const historyStart = monthsBackStart(month, 11);
   try {
-    const cacheKey = `perf:${month}:v6`;
+    const cacheKey = `perf:${month}:v7`;
     const cached = cacheGet<unknown>(cacheKey);
     if (cached) {
       fastGetHeaders(res, 15);
@@ -561,6 +576,11 @@ app.get("/api/dashboard/performance", requireAuth, allow("admin", "manager"), as
 
     const income = num(salon[0]?.income);
     const operatingExpenses = num(salon[0]?.expenses);
+    const ownerRows = await query<{ total: string }>(
+      `SELECT COALESCE(SUM(amount),0) AS total FROM owner_expenses WHERE expense_date BETWEEN $1 AND $2`,
+      [start, end]
+    );
+    const otherExpenses = num(ownerRows[0]?.total);
     // Positive Net Salary only from Barbers Payment Summary (shop payout, skip negatives)
     const barberSalaries =
       barberNetByMonth.get(month) ?? closingRows.reduce((sum, row) => sum + Math.max(0, row.netSalary), 0);
@@ -581,6 +601,7 @@ app.get("/api/dashboard/performance", requireAuth, allow("admin", "manager"), as
         staffSalaries,
         totalSalaries,
         expenses,
+        otherExpenses,
         profit: income - expenses,
         days,
         avgDaily: income / Math.max(1, days),
@@ -1181,6 +1202,81 @@ app.post("/api/expenses", requireAuth, allow("manager", "admin"), async (req, re
     res.json({ ok: true });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : "Could not add expense" });
+  }
+});
+
+app.get("/api/owner-expenses", requireAuth, allow("admin"), async (req, res) => {
+  const month = String(req.query.month || new Date().toISOString().slice(0, 7));
+  if (!/^\d{4}-\d{2}$/.test(month)) {
+    res.status(400).json({ error: "Select a month" });
+    return;
+  }
+  const { start, end } = monthBounds(month);
+  try {
+    const [rows, total] = await Promise.all([
+      query<{ expense_id: number; expense_date: string; description: string; amount: string }>(
+        `SELECT expense_id, expense_date, description, amount
+         FROM owner_expenses
+         WHERE expense_date BETWEEN $1 AND $2
+         ORDER BY expense_date DESC, expense_id DESC`,
+        [start, end]
+      ),
+      query<{ total: string }>(
+        `SELECT COALESCE(SUM(amount),0) AS total FROM owner_expenses WHERE expense_date BETWEEN $1 AND $2`,
+        [start, end]
+      ),
+    ]);
+    res.json({
+      total: num(total[0]?.total),
+      rows: rows.map((row) => ({
+        id: Number(row.expense_id),
+        date: isoDate(row.expense_date),
+        description: row.description,
+        amount: num(row.amount),
+      })),
+    });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : "Could not load other expenses" });
+  }
+});
+
+app.post("/api/owner-expenses", requireAuth, allow("admin"), async (req, res) => {
+  const parsed = z
+    .object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      description: z.string().min(1),
+      amount: z.number().positive(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Date, description, and amount are required" });
+    return;
+  }
+  try {
+    await query(
+      `INSERT INTO owner_expenses (expense_date, description, amount, created_by)
+       VALUES ($1, $2, $3, $4)`,
+      [parsed.data.date, parsed.data.description.trim(), parsed.data.amount, req.user!.userId]
+    );
+    cacheDel("perf:");
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : "Could not record other expense" });
+  }
+});
+
+app.delete("/api/owner-expenses/:id", requireAuth, allow("admin"), async (req, res) => {
+  const id = Number(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid expense" });
+    return;
+  }
+  try {
+    await query(`DELETE FROM owner_expenses WHERE expense_id = $1`, [id]);
+    cacheDel("perf:");
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : "Could not remove other expense" });
   }
 });
 

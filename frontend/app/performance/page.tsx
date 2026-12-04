@@ -43,6 +43,7 @@ type Perf = {
     staffSalaries: number;
     totalSalaries: number;
     expenses: number;
+    otherExpenses?: number;
     profit: number;
     days: number;
     avgDaily: number;
@@ -149,6 +150,7 @@ export default function PerformancePage() {
             <Kpi label="Cleaner Net Salary" value={money(data.salon.cleanerSalaries ?? 0)} />
             <Kpi label="Total Salaries" value={money(data.salon.totalSalaries ?? data.salon.barberSalaries ?? 0)} />
             <Kpi label="Total Expenses" value={money(data.salon.expenses)} />
+            <Kpi label="Other Expenses" value={money(data.salon.otherExpenses ?? 0)} />
             <Kpi label="Shop Takeaway" value={money(data.salon.profit)} />
             <Kpi label="Profit Margin" value={profitMargin(data.salon.profit, data.salon.income)} />
             <Kpi label="Days Worked" value={String(data.salon.days)} />
@@ -160,8 +162,8 @@ export default function PerformancePage() {
               : ""}
             Barber net salaries sum only <strong>positive</strong> Net Salary rows from Barbers Payment Summary
             (what the shop pays out; negatives are excluded). Manager and cleaner nets use fixed salary minus
-            approved credit deductions. Total expenses = operating costs + all net salaries. Profit margin is shop
-            takeaway divided by income.
+            approved credit deductions. Total expenses = operating costs + all net salaries. Other expenses are the
+            owner's and are not taken from the day's income. Profit margin is shop takeaway divided by income.
           </p>
 
           <h4 style={{ marginTop: "var(--space-6)" }}>{allTime ? "Every month" : "Performance Over Months"}</h4>

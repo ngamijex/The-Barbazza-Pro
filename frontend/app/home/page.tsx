@@ -39,8 +39,8 @@ type Overview = {
   totalUsers: number;
   activeBarbers: number;
   today: { income: number; customers: number };
-  week: { income: number; customers: number; expenses: number; profit: number };
-  month: { income: number; customers: number; expenses: number; profit: number; avgDaily: number };
+  week: { income: number; customers: number; expenses: number; otherExpenses?: number; profit: number };
+  month: { income: number; customers: number; expenses: number; otherExpenses?: number; profit: number; avgDaily: number };
   trend: { date: string; total: number }[];
   topBarbers: { code: string; name: string; customers: number; earned: number; avg: number }[];
   recentActivity: { action: string; table: string; time: string }[];
@@ -459,6 +459,7 @@ export default function HomePage() {
               <Kpi label="Weekly Income" value={money(overview.week.income)} />
               <Kpi label="Weekly Customers" value={String(overview.week.customers)} />
               <Kpi label="Weekly Expenses" value={money(overview.week.expenses)} />
+              <Kpi label="Other Expenses" value={money(overview.week.otherExpenses ?? 0)} />
               <Kpi label="Net Profit" value={money(overview.week.profit)} />
               <Kpi label="Profit Margin" value={profitMargin(overview.week.profit, overview.week.income)} />
             </div>
@@ -468,6 +469,7 @@ export default function HomePage() {
               <Kpi label="Monthly Income" value={money(overview.month.income)} />
               <Kpi label="Monthly Customers" value={String(overview.month.customers)} />
               <Kpi label="Monthly Expenses" value={money(overview.month.expenses)} />
+              <Kpi label="Other Expenses" value={money(overview.month.otherExpenses ?? 0)} />
               <Kpi label="Net Profit" value={money(overview.month.profit)} />
               <Kpi label="Profit Margin" value={profitMargin(overview.month.profit, overview.month.income)} />
               <Kpi label="Avg Daily Income" value={money(overview.month.avgDaily)} />

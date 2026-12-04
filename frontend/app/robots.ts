@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
           "/people",
           "/settings",
           "/expenses",
+          "/other-expenses",
           "/credits",
           "/credit",
           "/contracts",

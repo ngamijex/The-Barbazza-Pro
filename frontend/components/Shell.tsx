@@ -41,6 +41,7 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/profile", label: "Public Profiles", short: "Profiles", icon: UserRound },
     { href: "/services", label: "Service Management", short: "Services", icon: Scissors },
     { href: "/expense-categories", label: "Expense Categories", short: "Cats", icon: Wallet },
+    { href: "/other-expenses", label: "Other Expenses", short: "Other", icon: Wallet },
     { href: "/credits", label: "Credit Approvals", short: "Credits", icon: CreditCard },
     { href: "/monthly-closing", label: "Monthly Closing", short: "Closing", icon: ChartColumn },
     { href: "/reports", label: "Reports & Analytics", short: "Reports", icon: ClipboardList },

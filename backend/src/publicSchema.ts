@@ -19,6 +19,16 @@ export async function ensurePublicSchema() {
       `SELECT meta_value FROM app_meta WHERE meta_key = 'schema_version'`
     );
     const current = Number(versionRows.rows[0]?.meta_value || 0);
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS owner_expenses (
+        expense_id SERIAL PRIMARY KEY,
+        expense_date DATE NOT NULL,
+        description TEXT NOT NULL,
+        amount NUMERIC(12,2) NOT NULL,
+        created_by INTEGER REFERENCES users(user_id),
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
     if (current >= SCHEMA_VERSION) {
       return;
     }
