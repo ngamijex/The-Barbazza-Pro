@@ -417,17 +417,37 @@ body:has(.public-shell) h4 {
 
 .barber-reel-set {
   display: flex;
-  gap: 1.25rem;
-  padding-right: 1.25rem;
+  gap: 0.75rem;
+  padding-right: 0.75rem;
 }
 
 .barber-reel-card {
-  width: min(460px, 88vw);
+  width: min(210px, 46vw);
   flex: 0 0 auto;
 }
 
 .barber-reel-card.barber-card--rich .barber-card-media {
-  height: 480px;
+  height: 168px;
+}
+
+.barber-reel-card .barber-card-body {
+  padding: 1.45rem 0.75rem 0.85rem;
+}
+
+.barber-reel-card .barber-card-body h3 {
+  font-size: 1.05rem;
+}
+
+.barber-reel-card .barber-slogan,
+.barber-reel-card .barber-card-desc {
+  font-size: 0.75rem;
+}
+
+.barber-reel-card .barber-card-avatar {
+  width: 44px;
+  height: 44px;
+  left: 0.65rem;
+  bottom: -0.95rem;
 }
 
 @keyframes barber-drift {
