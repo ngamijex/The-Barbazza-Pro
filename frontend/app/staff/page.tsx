@@ -19,11 +19,8 @@ export default function LoginPage() {
   useEffect(() => {
     wakeApi();
     router.prefetch("/home");
-    if (sessionTokenValid()) {
-      window.location.replace("/home");
-    } else {
-      clearSession();
-    }
+    // Opening Staff always asks for a password. A login already open in another tab stays there.
+    if (!sessionTokenValid()) clearSession();
   }, [router]);
 
   async function onSubmit(event: FormEvent) {
