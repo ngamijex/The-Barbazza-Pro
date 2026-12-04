@@ -82,7 +82,7 @@ export default function PerformancePage() {
       const date = new Date();
       date.setDate(1);
       date.setMonth(date.getMonth() - index);
-      const value = date.toISOString().slice(0, 7);
+      const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
       const label = date.toLocaleDateString("en", { month: "long", year: "numeric" });
       return { value, label };
     });
