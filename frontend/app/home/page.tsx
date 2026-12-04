@@ -615,19 +615,13 @@ export default function HomePage() {
           <Panel title="Today's Financial Summary" className={cardClass}>
             <div className="earnings-grid daily-summary">
               <Kpi label="Gross Income (100%)" value={money(chair.today.gross)} />
-              <Kpi label={`Your Commission (${chair.commissionRate}%)`} value={money(chair.today.commission)} />
-              <Kpi label="Shop Share" value={money(chair.today.shop)} />
               <Kpi label="Customers Served" value={String(chair.today.customers)} />
             </div>
           </Panel>
           <Panel title="This Month's Performance" className={cardClass}>
             <div className="earnings-grid daily-summary">
-              <Kpi label="Total Services" value={String(chair.month.services)} />
               <Kpi label="Total Customers" value={String(chair.month.customers)} />
               <Kpi label="Gross Income" value={money(chair.month.gross)} />
-              <Kpi label={`Your Commission (${chair.commissionRate}%)`} value={money(chair.month.commission)} />
-              <Kpi label="Average Daily Income" value={money(chair.month.avgDaily)} />
-              <Kpi label="Best Day Income" value={money(chair.month.bestDay)} />
             </div>
           </Panel>
           <Panel title="Expected Monthly Income" className={cardClass}>
