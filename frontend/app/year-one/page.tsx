@@ -309,18 +309,18 @@ export default function YearOneDocumentPage() {
           <figure className="ydoc-video" id="opening">
             <div className="ydoc-video-frame">
               <video
-                src="/year-one/opening.mp4"
+                src="/year-one/year-one.mp4"
                 controls
                 playsInline
                 preload="metadata"
-                aria-label="Barbazza Year One opening"
+                aria-label="Barbazza Year One"
               />
             </div>
             <figcaption className="ydoc-video-caption">
-              <strong>Opening — Scene 1</strong>
+              <strong>Barbazza — Year One</strong>
               <p>
-                How the film opens: the door, the lights, empty chairs, then the real first lines. A year ago we
-                opened Barbazza on KK 31 Avenue, in Ubutare, Kigali.
+                The whole film, in order: the opening on KK 31 Avenue, the service, the hard start, the real numbers,
+                the quiet after close, the barbers, the clients, and the close. More than a cut.
               </p>
             </figcaption>
           </figure>
