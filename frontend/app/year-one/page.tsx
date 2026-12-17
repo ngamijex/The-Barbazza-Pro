@@ -250,6 +250,7 @@ export default function YearOneDocumentPage() {
       <header className="ydoc-topbar">
         <Link href="/">Barbazza</Link>
         <nav aria-label="Document sections">
+          <a href="#opening">Opening</a>
           <a href="#concept">Concept</a>
           <a href="#script">Script</a>
           <a href="#chair">Chair cam</a>
@@ -305,6 +306,24 @@ export default function YearOneDocumentPage() {
               +250 791 345 455 · thebarbazza.com
             </div>
           </div>
+          <figure className="ydoc-video" id="opening">
+            <div className="ydoc-video-frame">
+              <video
+                src="/year-one/opening.mp4"
+                controls
+                playsInline
+                preload="metadata"
+                aria-label="Barbazza Year One opening"
+              />
+            </div>
+            <figcaption className="ydoc-video-caption">
+              <strong>Opening — Scene 1</strong>
+              <p>
+                How the film opens: the door, the lights, empty chairs, then the real first lines. A year ago we
+                opened Barbazza on KK 31 Avenue, in Ubutare, Kigali.
+              </p>
+            </figcaption>
+          </figure>
         </header>
 
         <nav className="ydoc-toc" aria-label="Table of contents">
