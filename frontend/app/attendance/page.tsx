@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ActionModal } from "@/components/ActionModal";
 import { BusyButton } from "@/components/BusyButton";
 import { Kpi, Panel, Shell, useSession } from "@/components/Shell";
 import { api, money } from "@/lib/api";
@@ -60,10 +61,13 @@ function BarberAttendance() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scanRef = useRef<ReturnType<typeof startFaceScan> | null>(null);
   const holdScanUi = useRef(false);
+  const autoStarted = useRef(false);
   const [data, setData] = useState<Mine | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
+  const [scanReady, setScanReady] = useState(false);
+  const [scanMode, setScanMode] = useState<"enroll" | "in" | "out" | null>(null);
   const [scan, setScan] = useState<FaceScanUpdate>({
     message: "Open the camera to start the face scan.",
     faceFound: false,
@@ -83,7 +87,8 @@ function BarberAttendance() {
     let cancelled = false;
     let stream: MediaStream | null = null;
     if (!cameraOn) return;
-    if (data?.enrolled) warmShopLocation().catch(() => undefined);
+    setScanReady(false);
+    if (scanMode === "in" || scanMode === "out") warmShopLocation().catch(() => undefined);
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
       .then(async (next) => {
@@ -99,16 +104,18 @@ function BarberAttendance() {
           scanRef.current = startFaceScan(videoRef.current, canvasRef.current, (update) => {
             if (!holdScanUi.current) setScan(update);
           });
+          setScanReady(true);
         }
       })
       .catch(() => setError("Allow the camera so you can scan your face."));
     return () => {
       cancelled = true;
+      setScanReady(false);
       scanRef.current?.stop();
       scanRef.current = null;
       stream?.getTracks().forEach((track) => track.stop());
     };
-  }, [cameraOn, data?.enrolled]);
+  }, [cameraOn, scanMode]);
 
   async function scanAndSend(path: string, extra: Record<string, unknown> = {}, atShop = false) {
     setBusy(true);
@@ -143,6 +150,10 @@ function BarberAttendance() {
         faceFound: true,
         progress: 1,
       });
+      window.setTimeout(() => {
+        setScanMode(null);
+        setCameraOn(false);
+      }, 900);
     } catch (err) {
       holdScanUi.current = true;
       const message = err instanceof Error ? err.message : "Could not scan";
@@ -156,9 +167,34 @@ function BarberAttendance() {
     }
   }
 
+  function openScan(mode: "enroll" | "in" | "out") {
+    autoStarted.current = false;
+    setError("");
+    setScan({ message: "Opening the camera…", faceFound: false, progress: 0 });
+    setScanMode(mode);
+    setCameraOn(true);
+  }
+
+  function closeScan() {
+    if (busy) return;
+    autoStarted.current = false;
+    setScanMode(null);
+    setCameraOn(false);
+  }
+
+  useEffect(() => {
+    if (!scanMode || !scanReady || busy || autoStarted.current) return;
+    autoStarted.current = true;
+    const path = scanMode === "enroll" ? "/api/attendance/enroll" : "/api/attendance/clock";
+    const extra = scanMode === "enroll" ? {} : { action: scanMode };
+    void scanAndSend(path, extra, scanMode !== "enroll");
+    // scanAndSend is recreated each render; the ref guard keeps this to one start.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scanMode, scanReady, busy]);
+
   return (
     <Shell title="Attendance">
-      {error ? <div className="alert alert-danger">{error}</div> : null}
+      {error && !scanMode ? <div className="alert alert-danger">{error}</div> : null}
       <div className="daily-summary" style={{ marginBottom: "1rem" }}>
         <Kpi label="Arrive by" value={data?.arrivalBy || "09:00"} />
         <Kpi label="This month fines" value={money(data?.monthFines ?? 0)} />
@@ -168,47 +204,23 @@ function BarberAttendance() {
       <Panel title={data?.enrolled ? "Clock with your face" : "Register your face"}>
         <p style={{ marginTop: 0 }}>
           {data?.enrolled
-            ? "Clock in only works at the shop, and the scan must match the face that was registered. Blink once. Arrival after 09:00 is recorded as late. The 1,000 fine is not active yet."
-            : "Register your live face once. You can do this anywhere. Blink once. A still photo will not be saved. The shop check happens later, when you clock in."}
+            ? "Clock in opens a scan. It must match the registered face, and you must be at the shop. Arrival after 09:00 is recorded as late. The 1,000 fine is not active yet."
+            : "Register your live face once. You can do this anywhere. The shop check happens later, when you clock in."}
         </p>
-        {!cameraOn ? (
-          <BusyButton variant="primary" onClick={() => setCameraOn(true)}>
-            Open camera
-          </BusyButton>
-        ) : (
-          <div className="face-scan">
-            <video ref={videoRef} playsInline muted autoPlay />
-            <canvas ref={canvasRef} />
-          </div>
-        )}
-        {cameraOn ? (
-          <div className="face-scan-status">
-            <p>{scan.message}</p>
-            <div className="face-scan-bar" aria-hidden="true">
-              <span style={{ width: `${Math.round(scan.progress * 100)}%` }} />
-            </div>
-          </div>
-        ) : null}
-        <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", marginTop: "0.8rem" }}>
+        <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
           {!data?.enrolled ? (
-            <BusyButton variant="primary" busy={busy} disabled={!cameraOn} onClick={() => scanAndSend("/api/attendance/enroll")}>
+            <BusyButton variant="primary" onClick={() => openScan("enroll")}>
               Register my face
             </BusyButton>
           ) : (
             <>
-              <BusyButton
-                variant="primary"
-                busy={busy}
-                disabled={!cameraOn || Boolean(data.clockInAt)}
-                onClick={() => scanAndSend("/api/attendance/clock", { action: "in" }, true)}
-              >
+              <BusyButton variant="primary" disabled={Boolean(data.clockInAt)} onClick={() => openScan("in")}>
                 Scan to clock in
               </BusyButton>
               <BusyButton
                 variant="action"
-                busy={busy}
-                disabled={!cameraOn || !data.clockInAt || Boolean(data.clockOutAt)}
-                onClick={() => scanAndSend("/api/attendance/clock", { action: "out" }, true)}
+                disabled={!data.clockInAt || Boolean(data.clockOutAt)}
+                onClick={() => openScan("out")}
               >
                 Scan to clock out
               </BusyButton>
@@ -217,6 +229,45 @@ function BarberAttendance() {
         </div>
         {data?.late ? <p>Today you clocked in after 09:00.</p> : null}
       </Panel>
+      {scanMode ? (
+        <ActionModal
+          title={scanMode === "enroll" ? "Register your face" : scanMode === "out" ? "Scan to clock out" : "Scan to clock in"}
+          onClose={closeScan}
+          busy={busy}
+        >
+          {error ? <div className="alert alert-danger">{error}</div> : null}
+          <p style={{ marginTop: 0 }}>
+            {scanMode === "enroll"
+              ? "Look at the camera and blink once. This saves your face. You do not need to be at the shop."
+              : "Look at the camera and blink once. The scan checks the registered face and that you are at the shop."}
+          </p>
+          <div className="face-scan face-scan-modal">
+            <video ref={videoRef} playsInline muted autoPlay />
+            <canvas ref={canvasRef} />
+          </div>
+          <div className="face-scan-status">
+            <p>{scan.message}</p>
+            <div className="face-scan-bar" aria-hidden="true">
+              <span style={{ width: `${Math.round(scan.progress * 100)}%` }} />
+            </div>
+          </div>
+          {!busy && error ? (
+            <div className="action-modal-footer">
+              <BusyButton
+                variant="primary"
+                onClick={() => {
+                  setError("");
+                  const path = scanMode === "enroll" ? "/api/attendance/enroll" : "/api/attendance/clock";
+                  const extra = scanMode === "enroll" ? {} : { action: scanMode };
+                  void scanAndSend(path, extra, scanMode !== "enroll");
+                }}
+              >
+                Scan again
+              </BusyButton>
+            </div>
+          ) : null}
+        </ActionModal>
+      ) : null}
       <Panel title="Recent days">
         <table className="data-table">
           <thead>

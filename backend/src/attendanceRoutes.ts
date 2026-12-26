@@ -9,7 +9,7 @@ const SHOP_LAT = -1.973968;
 const SHOP_LNG = 30.076797;
 const SHOP_RADIUS_M = 150;
 const FINE_AMOUNT = 1000;
-const FACE_MATCH_MAX = 0.55;
+const FACE_MATCH_MAX = 0.6;
 const ARRIVAL_HOUR = 9;
 /** Fines stay off until the owner asks to turn them on. */
 const ATTENDANCE_FINES_ON = false;
@@ -62,8 +62,19 @@ function faceDistance(left: number[], right: number[]) {
 }
 
 function readDescriptor(value: unknown): number[] | null {
-  if (!Array.isArray(value) || value.length !== 128) return null;
-  const numbers = value.map((item) => Number(item));
+  let raw = value;
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    raw = Object.values(raw as Record<string, unknown>);
+  }
+  if (!Array.isArray(raw) || raw.length !== 128) return null;
+  const numbers = raw.map((item) => Number(item));
   if (numbers.some((item) => !Number.isFinite(item))) return null;
   return numbers;
 }
@@ -81,7 +92,7 @@ function readPlace(lat: unknown, lng: unknown, accuracy: unknown) {
   const distance = metersBetween(latitude, longitude, SHOP_LAT, SHOP_LNG);
   const slack = Number.isFinite(accuracyM) ? Math.min(Math.max(accuracyM, 0), 120) : 0;
   if (distance > SHOP_RADIUS_M + slack) {
-    return { error: "You must be at Barbazza to clock in.", distance };
+    return { error: `You must be at Barbazza to clock in. This phone is about ${Math.round(distance)} m away.`, distance };
   }
   return { latitude, longitude, distance };
 }
@@ -284,28 +295,27 @@ attendanceRoutes.post("/attendance/clock", requireAuth, allow("barber"), async (
     res.status(400).json({ error: "Face scan is required" });
     return;
   }
-  if ("error" in place) {
-    res.status(400).json({ error: place.error });
-    return;
-  }
   try {
     const face = await query<{ descriptor: number[] | string }>(
       `SELECT descriptor FROM barber_face_profiles WHERE barber_id = $1`,
       [barberId]
     );
     if (!face[0]) {
-      res.status(400).json({ error: "Scan your face once to enroll before clocking in" });
+      res.status(400).json({ error: "Register your face before clocking in" });
       return;
     }
-    const saved = typeof face[0].descriptor === "string" ? JSON.parse(face[0].descriptor) : face[0].descriptor;
-    const enrolled = readDescriptor(saved);
+    const enrolled = readDescriptor(face[0].descriptor);
     if (!enrolled) {
-      res.status(400).json({ error: "Face profile is missing. Enroll again." });
+      res.status(400).json({ error: "Face profile is missing. Register again." });
       return;
     }
     const distance = faceDistance(enrolled, descriptor);
     if (distance > FACE_MATCH_MAX) {
       res.status(403).json({ error: "This is not the registered face." });
+      return;
+    }
+    if ("error" in place) {
+      res.status(400).json({ error: place.error });
       return;
     }
     const now = kigaliParts();

@@ -1445,6 +1445,9 @@ textarea:focus {
   }
 }
 
+.face-scan-modal {
+  margin: 0 auto;
+}
 .face-scan {
   position: relative;
   width: 100%;
