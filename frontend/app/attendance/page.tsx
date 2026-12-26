@@ -59,6 +59,7 @@ function BarberAttendance() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scanRef = useRef<ReturnType<typeof startFaceScan> | null>(null);
+  const holdScanUi = useRef(false);
   const [data, setData] = useState<Mine | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -95,7 +96,9 @@ function BarberAttendance() {
         videoRef.current.srcObject = next;
         await videoRef.current.play();
         if (!cancelled && videoRef.current && canvasRef.current) {
-          scanRef.current = startFaceScan(videoRef.current, canvasRef.current, setScan);
+          scanRef.current = startFaceScan(videoRef.current, canvasRef.current, (update) => {
+            if (!holdScanUi.current) setScan(update);
+          });
         }
       })
       .catch(() => setError("Allow the camera so you can scan your face."));
@@ -110,18 +113,34 @@ function BarberAttendance() {
   async function scanAndSend(path: string, extra: Record<string, unknown> = {}) {
     setBusy(true);
     setError("");
+    holdScanUi.current = false;
     try {
       if (!scanRef.current) throw new Error("Open the camera first.");
-      const [descriptor, place] = await Promise.all([scanRef.current.scan(), readShopLocation()]);
+      const descriptor = await scanRef.current.scan();
+      holdScanUi.current = true;
+      setScan({ message: "Scan complete. Checking you are at the shop…", faceFound: true, progress: 1 });
+      const place = await readShopLocation();
+      setScan({ message: "Saving…", faceFound: true, progress: 1 });
       await api(path, {
         method: "POST",
         body: JSON.stringify({ descriptor, lat: place.lat, lng: place.lng, accuracy: place.accuracy, ...extra }),
       });
       await load();
+      setScan({
+        message: path.includes("enroll") ? "Face saved." : extra.action === "out" ? "Clocked out." : "Clocked in.",
+        faceFound: true,
+        progress: 1,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not scan");
+      holdScanUi.current = true;
+      const message = err instanceof Error ? err.message : "Could not scan";
+      setError(message);
+      setScan({ message, faceFound: true, progress: 1 });
     } finally {
       setBusy(false);
+      window.setTimeout(() => {
+        holdScanUi.current = false;
+      }, 1600);
     }
   }
 

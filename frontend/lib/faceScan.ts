@@ -158,6 +158,10 @@ export function startFaceScan(
     let seenToken = 0;
 
     while (!stopped) {
+      const needDescriptor = scanning && blinked;
+      const detection = needDescriptor
+        ? await faceapi.detectSingleFace(video, options).withFaceLandmarks().withFaceDescriptor()
+        : await faceapi.detectSingleFace(video, options).withFaceLandmarks();
       if (scanning && seenToken !== scanToken) {
         seenToken = scanToken;
         blinkClosed = false;
@@ -166,11 +170,6 @@ export function startFaceScan(
         samples = [];
         scanStarted = Date.now();
       }
-
-      const needDescriptor = scanning && blinked;
-      const detection = needDescriptor
-        ? await faceapi.detectSingleFace(video, options).withFaceLandmarks().withFaceDescriptor()
-        : await faceapi.detectSingleFace(video, options).withFaceLandmarks();
       const landmarks = detection
         ? detection.landmarks.positions.map((point) => ({ x: point.x, y: point.y }))
         : [];
@@ -186,7 +185,7 @@ export function startFaceScan(
         continue;
       }
 
-      if (Date.now() - scanStarted > 20000) {
+      if (!scanStarted || Date.now() - scanStarted > 20000) {
         failScan("The scan timed out. Look at the camera and blink once.");
         await wait(40);
         continue;
@@ -271,22 +270,24 @@ export function startFaceScan(
   };
 }
 
-let locationReady: Promise<{ lat: number; lng: number; accuracy: number }> | null = null;
-
 export function warmShopLocation() {
-  if (!locationReady) locationReady = readShopLocationFresh();
-  return locationReady;
+  return readShopLocationFresh().catch(() => undefined);
 }
 
-export function readShopLocation(): Promise<{ lat: number; lng: number; accuracy: number }> {
-  if (locationReady) {
-    return locationReady.catch(() => {
-      locationReady = readShopLocationFresh();
-      return locationReady;
-    });
+export async function readShopLocation(): Promise<{ lat: number; lng: number; accuracy: number }> {
+  let best: { lat: number; lng: number; accuracy: number } | null = null;
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const place = await readShopLocationFresh();
+      if (!best || place.accuracy < best.accuracy) best = place;
+      if (place.accuracy <= 180) return place;
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error("Allow location so the shop can see you are at Barbazza.");
+    }
   }
-  locationReady = readShopLocationFresh();
-  return locationReady;
+  if (best) return best;
+  throw lastError || new Error("Allow location so the shop can see you are at Barbazza.");
 }
 
 function readShopLocationFresh(): Promise<{ lat: number; lng: number; accuracy: number }> {
@@ -302,11 +303,8 @@ function readShopLocationFresh(): Promise<{ lat: number; lng: number; accuracy: 
           lng: position.coords.longitude,
           accuracy: position.coords.accuracy,
         }),
-      () => {
-        locationReady = null;
-        reject(new Error("Allow location so the shop can see you are at Barbazza."));
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
+      () => reject(new Error("Allow location so the shop can see you are at Barbazza.")),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   });
 }

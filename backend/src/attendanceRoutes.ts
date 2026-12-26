@@ -75,11 +75,12 @@ function readPlace(lat: unknown, lng: unknown, accuracy: unknown) {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
     return { error: "Turn on location so the shop can see you are here." };
   }
-  if (Number.isFinite(accuracyM) && accuracyM > 250) {
+  if (Number.isFinite(accuracyM) && accuracyM > 800) {
     return { error: "Location is not accurate enough. Step outside or try again." };
   }
   const distance = metersBetween(latitude, longitude, SHOP_LAT, SHOP_LNG);
-  if (distance > SHOP_RADIUS_M) {
+  const slack = Number.isFinite(accuracyM) ? Math.min(Math.max(accuracyM, 0), 120) : 0;
+  if (distance > SHOP_RADIUS_M + slack) {
     return { error: "You must be at Barbazza to clock in.", distance };
   }
   return { latitude, longitude, distance };
