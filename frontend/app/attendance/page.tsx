@@ -118,8 +118,8 @@ function BarberAttendance() {
       </div>
       <Panel title={data?.enrolled ? "Clock with your face" : "Enroll your face"}>
         <p style={{ marginTop: 0 }}>
-          Scan your own face while you are at the shop. Arrival after 09:00 is late. A late or missing clock-in costs
-          1,000 from monthly income unless the manager confirms a reason or your day off.
+          Scan your own face while you are at the shop. Arrival after 09:00 is recorded as late. The 1,000 fine is not
+          active yet.
         </p>
         {!cameraOn ? (
           <BusyButton variant="primary" onClick={() => setCameraOn(true)}>
@@ -254,8 +254,8 @@ function ManagerAttendance() {
         }
       >
         <p style={{ marginTop: 0 }}>
-          Each barber clocks in with a face scan at the shop, by 09:00. If they miss that and you have not confirmed a
-          reason or a day off, the day adds 1,000 to their monthly deduction.
+          Each barber clocks in with a face scan at the shop, by 09:00. You can confirm a reason or a day off. The 1,000
+          fine is not active yet.
         </p>
         <table className="data-table">
           <thead>

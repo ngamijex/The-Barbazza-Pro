@@ -3018,6 +3018,9 @@ async function boot() {
   await pool.query(`SET TIME ZONE '${SHOP_TIMEZONE}'`);
   await pool.query("SELECT 1");
   await ensurePublicSchema();
+  await settleAttendanceFines().catch((err) => {
+    console.error("Could not settle attendance fines:", err instanceof Error ? err.message : err);
+  });
   await ensureShopClockSettings().catch((err) => {
     console.error("Could not seed shop clock settings:", err instanceof Error ? err.message : err);
   });

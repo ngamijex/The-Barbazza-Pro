@@ -11,6 +11,8 @@ const SHOP_RADIUS_M = 150;
 const FINE_AMOUNT = 1000;
 const FACE_MATCH_MAX = 0.55;
 const ARRIVAL_HOUR = 9;
+/** Fines stay off until the owner asks to turn them on. */
+const ATTENDANCE_FINES_ON = false;
 
 function kigaliParts(now = new Date()) {
   const parts = Object.fromEntries(
@@ -103,6 +105,10 @@ function eachDate(start: string, end: string) {
 
 /** After 9:00, a missing or late clock-in becomes a 1,000 fine unless the manager excused that day. */
 export async function settleAttendanceFines() {
+  if (!ATTENDANCE_FINES_ON) {
+    await query(`UPDATE barber_attendance_fines SET waived = TRUE WHERE waived = FALSE`);
+    return;
+  }
   const now = kigaliParts();
   const start = await attendanceStart();
   const pastDeadline = now.hour > ARRIVAL_HOUR || (now.hour === ARRIVAL_HOUR && (now.minute > 0 || now.second > 0));
