@@ -257,13 +257,8 @@ attendanceRoutes.get("/attendance/me", requireAuth, allow("barber"), async (req,
 attendanceRoutes.post("/attendance/enroll", requireAuth, allow("barber"), async (req, res) => {
   const barberId = req.user!.barberId;
   const descriptor = readDescriptor(req.body?.descriptor);
-  const place = readPlace(req.body?.lat, req.body?.lng, req.body?.accuracy);
   if (!barberId || !descriptor) {
     res.status(400).json({ error: "Face scan is required" });
-    return;
-  }
-  if ("error" in place) {
-    res.status(400).json({ error: place.error });
     return;
   }
   try {
@@ -310,7 +305,7 @@ attendanceRoutes.post("/attendance/clock", requireAuth, allow("barber"), async (
     }
     const distance = faceDistance(enrolled, descriptor);
     if (distance > FACE_MATCH_MAX) {
-      res.status(403).json({ error: "This face does not match your enrolled face" });
+      res.status(403).json({ error: "This is not the registered face." });
       return;
     }
     const now = kigaliParts();

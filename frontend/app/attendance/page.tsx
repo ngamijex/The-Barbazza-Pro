@@ -83,7 +83,7 @@ function BarberAttendance() {
     let cancelled = false;
     let stream: MediaStream | null = null;
     if (!cameraOn) return;
-    warmShopLocation().catch(() => undefined);
+    if (data?.enrolled) warmShopLocation().catch(() => undefined);
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
       .then(async (next) => {
@@ -108,9 +108,9 @@ function BarberAttendance() {
       scanRef.current = null;
       stream?.getTracks().forEach((track) => track.stop());
     };
-  }, [cameraOn]);
+  }, [cameraOn, data?.enrolled]);
 
-  async function scanAndSend(path: string, extra: Record<string, unknown> = {}) {
+  async function scanAndSend(path: string, extra: Record<string, unknown> = {}, atShop = false) {
     setBusy(true);
     setError("");
     holdScanUi.current = false;
@@ -118,16 +118,28 @@ function BarberAttendance() {
       if (!scanRef.current) throw new Error("Open the camera first.");
       const descriptor = await scanRef.current.scan();
       holdScanUi.current = true;
-      setScan({ message: "Scan complete. Checking you are at the shop…", faceFound: true, progress: 1 });
-      const place = await readShopLocation();
-      setScan({ message: "Saving…", faceFound: true, progress: 1 });
+      const place = atShop
+        ? await (async () => {
+            setScan({
+              message: "Scan complete. Checking the registered face and the shop…",
+              faceFound: true,
+              progress: 1,
+            });
+            return readShopLocation();
+          })()
+        : null;
+      setScan({ message: atShop ? "Saving the clock…" : "Saving the registered face…", faceFound: true, progress: 1 });
       await api(path, {
         method: "POST",
-        body: JSON.stringify({ descriptor, lat: place.lat, lng: place.lng, accuracy: place.accuracy, ...extra }),
+        body: JSON.stringify({
+          descriptor,
+          ...(place ? { lat: place.lat, lng: place.lng, accuracy: place.accuracy } : {}),
+          ...extra,
+        }),
       });
       await load();
       setScan({
-        message: path.includes("enroll") ? "Face saved." : extra.action === "out" ? "Clocked out." : "Clocked in.",
+        message: path.includes("enroll") ? "Face registered." : extra.action === "out" ? "Clocked out." : "Clocked in.",
         faceFound: true,
         progress: 1,
       });
@@ -153,10 +165,11 @@ function BarberAttendance() {
         <Kpi label="Today in" value={clockLabel(data?.clockInAt ?? null)} />
         <Kpi label="Today out" value={clockLabel(data?.clockOutAt ?? null)} />
       </div>
-      <Panel title={data?.enrolled ? "Clock with your face" : "Enroll your face"}>
+      <Panel title={data?.enrolled ? "Clock with your face" : "Register your face"}>
         <p style={{ marginTop: 0 }}>
-          Scan your live face while you are at the shop. A still photo will not work: look at the camera and blink once.
-          Arrival after 09:00 is recorded as late. The 1,000 fine is not active yet.
+          {data?.enrolled
+            ? "Clock in only works at the shop, and the scan must match the face that was registered. Blink once. Arrival after 09:00 is recorded as late. The 1,000 fine is not active yet."
+            : "Register your live face once. You can do this anywhere. Blink once. A still photo will not be saved. The shop check happens later, when you clock in."}
         </p>
         {!cameraOn ? (
           <BusyButton variant="primary" onClick={() => setCameraOn(true)}>
@@ -179,7 +192,7 @@ function BarberAttendance() {
         <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", marginTop: "0.8rem" }}>
           {!data?.enrolled ? (
             <BusyButton variant="primary" busy={busy} disabled={!cameraOn} onClick={() => scanAndSend("/api/attendance/enroll")}>
-              Scan my face
+              Register my face
             </BusyButton>
           ) : (
             <>
@@ -187,7 +200,7 @@ function BarberAttendance() {
                 variant="primary"
                 busy={busy}
                 disabled={!cameraOn || Boolean(data.clockInAt)}
-                onClick={() => scanAndSend("/api/attendance/clock", { action: "in" })}
+                onClick={() => scanAndSend("/api/attendance/clock", { action: "in" }, true)}
               >
                 Scan to clock in
               </BusyButton>
@@ -195,7 +208,7 @@ function BarberAttendance() {
                 variant="action"
                 busy={busy}
                 disabled={!cameraOn || !data.clockInAt || Boolean(data.clockOutAt)}
-                onClick={() => scanAndSend("/api/attendance/clock", { action: "out" })}
+                onClick={() => scanAndSend("/api/attendance/clock", { action: "out" }, true)}
               >
                 Scan to clock out
               </BusyButton>
@@ -297,8 +310,8 @@ function ManagerAttendance() {
         }
       >
         <p style={{ marginTop: 0 }}>
-          Each barber clocks in with a live face scan at the shop, by 09:00. You can confirm a reason or a day off. The
-          1,000 fine is not active yet.
+          A barber first registers a face from anywhere. Clock-in then checks that the live face matches and that they are
+          at the shop, by 09:00. You can confirm a reason or a day off. The 1,000 fine is not active yet.
         </p>
         <table className="data-table">
           <thead>
