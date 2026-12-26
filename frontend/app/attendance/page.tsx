@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { BusyButton } from "@/components/BusyButton";
 import { Kpi, Panel, Shell, useSession } from "@/components/Shell";
 import { api, money } from "@/lib/api";
-import { readShopLocation, scanFace } from "@/lib/faceScan";
+import { readShopLocation, startFaceScan, type FaceScanUpdate } from "@/lib/faceScan";
 import { kigaliCalendarDate } from "@/lib/time";
 
 type Mine = {
@@ -57,10 +57,17 @@ export default function AttendancePage() {
 function BarberAttendance() {
   const user = useSession();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const scanRef = useRef<ReturnType<typeof startFaceScan> | null>(null);
   const [data, setData] = useState<Mine | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
+  const [scan, setScan] = useState<FaceScanUpdate>({
+    message: "Open the camera to start the face scan.",
+    faceFound: false,
+    progress: 0,
+  });
 
   async function load() {
     setData(await api<Mine>("/api/attendance/me"));
@@ -72,29 +79,39 @@ function BarberAttendance() {
   }, [user]);
 
   useEffect(() => {
+    let cancelled = false;
     let stream: MediaStream | null = null;
     if (!cameraOn) return;
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: "user" }, audio: false })
-      .then((next) => {
+      .then(async (next) => {
+        if (cancelled) {
+          next.getTracks().forEach((track) => track.stop());
+          return;
+        }
         stream = next;
-        if (videoRef.current) {
-          videoRef.current.srcObject = next;
-          return videoRef.current.play();
+        if (!videoRef.current) return;
+        videoRef.current.srcObject = next;
+        await videoRef.current.play();
+        if (!cancelled && videoRef.current && canvasRef.current) {
+          scanRef.current = startFaceScan(videoRef.current, canvasRef.current, setScan);
         }
       })
       .catch(() => setError("Allow the camera so you can scan your face."));
     return () => {
+      cancelled = true;
+      scanRef.current?.stop();
+      scanRef.current = null;
       stream?.getTracks().forEach((track) => track.stop());
     };
   }, [cameraOn]);
 
   async function scanAndSend(path: string, extra: Record<string, unknown> = {}) {
-    if (!videoRef.current) throw new Error("Open the camera first.");
     setBusy(true);
     setError("");
     try {
-      const [descriptor, place] = await Promise.all([scanFace(videoRef.current), readShopLocation()]);
+      if (!scanRef.current) throw new Error("Open the camera first.");
+      const [descriptor, place] = await Promise.all([scanRef.current.scan(), readShopLocation()]);
       await api(path, {
         method: "POST",
         body: JSON.stringify({ descriptor, lat: place.lat, lng: place.lng, accuracy: place.accuracy, ...extra }),
@@ -118,25 +135,31 @@ function BarberAttendance() {
       </div>
       <Panel title={data?.enrolled ? "Clock with your face" : "Enroll your face"}>
         <p style={{ marginTop: 0 }}>
-          Scan your own face while you are at the shop. Arrival after 09:00 is recorded as late. The 1,000 fine is not
-          active yet.
+          Scan your live face while you are at the shop. A still photo will not work: look at the camera and blink once.
+          Arrival after 09:00 is recorded as late. The 1,000 fine is not active yet.
         </p>
         {!cameraOn ? (
           <BusyButton variant="primary" onClick={() => setCameraOn(true)}>
             Open camera
           </BusyButton>
         ) : (
-          <video
-            ref={videoRef}
-            playsInline
-            muted
-            style={{ width: "100%", maxWidth: 360, borderRadius: 12, transform: "scaleX(-1)", background: "#111" }}
-          />
+          <div className="face-scan">
+            <video ref={videoRef} playsInline muted />
+            <canvas ref={canvasRef} />
+          </div>
         )}
+        {cameraOn ? (
+          <div className="face-scan-status">
+            <p>{scan.message}</p>
+            <div className="face-scan-bar" aria-hidden="true">
+              <span style={{ width: `${Math.round(scan.progress * 100)}%` }} />
+            </div>
+          </div>
+        ) : null}
         <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", marginTop: "0.8rem" }}>
           {!data?.enrolled ? (
             <BusyButton variant="primary" busy={busy} disabled={!cameraOn} onClick={() => scanAndSend("/api/attendance/enroll")}>
-              Save my face
+              Scan my face
             </BusyButton>
           ) : (
             <>
@@ -146,7 +169,7 @@ function BarberAttendance() {
                 disabled={!cameraOn || Boolean(data.clockInAt)}
                 onClick={() => scanAndSend("/api/attendance/clock", { action: "in" })}
               >
-                Clock in
+                Scan to clock in
               </BusyButton>
               <BusyButton
                 variant="action"
@@ -154,7 +177,7 @@ function BarberAttendance() {
                 disabled={!cameraOn || !data.clockInAt || Boolean(data.clockOutAt)}
                 onClick={() => scanAndSend("/api/attendance/clock", { action: "out" })}
               >
-                Clock out
+                Scan to clock out
               </BusyButton>
             </>
           )}
@@ -254,8 +277,8 @@ function ManagerAttendance() {
         }
       >
         <p style={{ marginTop: 0 }}>
-          Each barber clocks in with a face scan at the shop, by 09:00. You can confirm a reason or a day off. The 1,000
-          fine is not active yet.
+          Each barber clocks in with a live face scan at the shop, by 09:00. You can confirm a reason or a day off. The
+          1,000 fine is not active yet.
         </p>
         <table className="data-table">
           <thead>

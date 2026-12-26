@@ -1444,3 +1444,41 @@ textarea:focus {
     flex-wrap: wrap;
   }
 }
+
+.face-scan {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #111;
+  transform: scaleX(-1);
+}
+.face-scan video,
+.face-scan canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.face-scan-status {
+  max-width: 360px;
+  margin-top: 0.7rem;
+}
+.face-scan-status p {
+  margin: 0 0 0.4rem;
+}
+.face-scan-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #e8e8e8;
+}
+.face-scan-bar span {
+  display: block;
+  height: 100%;
+  background: #0a0a0a;
+  transition: width 0.15s ease;
+}
