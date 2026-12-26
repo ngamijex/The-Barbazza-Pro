@@ -69,6 +69,7 @@ type BarberHome = {
     recruitmentBalance: number;
     creditBalance: number;
     creditDeduction: number;
+    attendanceFine?: number;
     expectedNet: number;
   };
   trend: { date: string; total: number }[];
@@ -638,6 +639,7 @@ export default function HomePage() {
               <Kpi label={`Monthly Commission (${chair.commissionRate}%)`} value={money(chair.month.commission)} />
               <Kpi label="Recruitment Deduction" value={money(chair.month.recruitmentDeduction)} />
               <Kpi label="Credit Deductions" value={money(chair.month.creditDeduction)} />
+              <Kpi label="Attendance Fines" value={money(chair.month.attendanceFine ?? 0)} />
               <Kpi label="Expected Net Income" value={money(chair.month.expectedNet)} />
             </div>
           </Panel>

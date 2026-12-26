@@ -29,6 +29,50 @@ export async function ensurePublicSchema() {
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
       )
     `);
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS barber_face_profiles (
+        barber_id INTEGER PRIMARY KEY REFERENCES barbers(barber_id),
+        descriptor JSONB NOT NULL,
+        enrolled_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS barber_attendance (
+        attendance_id SERIAL PRIMARY KEY,
+        barber_id INTEGER NOT NULL REFERENCES barbers(barber_id),
+        work_date DATE NOT NULL,
+        clock_in_at TIMESTAMPTZ,
+        clock_out_at TIMESTAMPTZ,
+        clock_in_lat DOUBLE PRECISION,
+        clock_in_lng DOUBLE PRECISION,
+        clock_in_distance_m NUMERIC(8,1),
+        face_distance NUMERIC(6,4),
+        late BOOLEAN NOT NULL DEFAULT FALSE,
+        UNIQUE (barber_id, work_date)
+      );
+      CREATE TABLE IF NOT EXISTS barber_attendance_excuses (
+        excuse_id SERIAL PRIMARY KEY,
+        barber_id INTEGER NOT NULL REFERENCES barbers(barber_id),
+        work_date DATE NOT NULL,
+        kind VARCHAR(16) NOT NULL CHECK (kind IN ('reason', 'off')),
+        note TEXT,
+        confirmed_by INTEGER REFERENCES users(user_id),
+        confirmed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (barber_id, work_date)
+      );
+      CREATE TABLE IF NOT EXISTS barber_attendance_fines (
+        fine_id SERIAL PRIMARY KEY,
+        barber_id INTEGER NOT NULL REFERENCES barbers(barber_id),
+        work_date DATE NOT NULL,
+        amount NUMERIC(12,2) NOT NULL DEFAULT 1000,
+        waived BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (barber_id, work_date)
+      );
+    `);
+    await client.query(`
+      INSERT INTO app_meta (meta_key, meta_value, updated_at)
+      VALUES ('attendance_started_on', TO_CHAR((CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Kigali')::date, 'YYYY-MM-DD'), CURRENT_TIMESTAMP)
+      ON CONFLICT (meta_key) DO NOTHING
+    `);
     if (current >= SCHEMA_VERSION) {
       return;
     }

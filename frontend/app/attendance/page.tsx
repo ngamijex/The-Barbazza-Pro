@@ -1,0 +1,314 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { BusyButton } from "@/components/BusyButton";
+import { Kpi, Panel, Shell, useSession } from "@/components/Shell";
+import { api, money } from "@/lib/api";
+import { readShopLocation, scanFace } from "@/lib/faceScan";
+import { kigaliCalendarDate } from "@/lib/time";
+
+type Mine = {
+  enrolled: boolean;
+  today: string;
+  arrivalBy: string;
+  clockInAt: string | null;
+  clockOutAt: string | null;
+  late: boolean | null;
+  monthFines: number;
+  history: Array<{
+    date: string;
+    clockInAt: string | null;
+    clockOutAt: string | null;
+    late: boolean;
+    excuse: string | null;
+    fine: number;
+  }>;
+};
+
+type DayRow = {
+  barberId: number;
+  code: string;
+  name: string;
+  enrolled: boolean;
+  clockInAt: string | null;
+  clockOutAt: string | null;
+  late: boolean | null;
+  excuse: string | null;
+  note: string | null;
+  fine: number;
+};
+
+function clockLabel(value: string | null) {
+  if (!value) return "—";
+  return new Date(value).toLocaleTimeString("en-GB", { timeZone: "Africa/Kigali", hour: "2-digit", minute: "2-digit" });
+}
+
+export default function AttendancePage() {
+  const user = useSession();
+  if (user?.role === "barber") return <BarberAttendance />;
+  if (user?.role === "manager" || user?.role === "admin") return <ManagerAttendance />;
+  return (
+    <Shell title="Attendance">
+      <p>Attendance is for barbers and the manager.</p>
+    </Shell>
+  );
+}
+
+function BarberAttendance() {
+  const user = useSession();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [data, setData] = useState<Mine | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [cameraOn, setCameraOn] = useState(false);
+
+  async function load() {
+    setData(await api<Mine>("/api/attendance/me"));
+  }
+
+  useEffect(() => {
+    if (!user) return;
+    load().catch((err) => setError(err instanceof Error ? err.message : "Could not load"));
+  }, [user]);
+
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    if (!cameraOn) return;
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: "user" }, audio: false })
+      .then((next) => {
+        stream = next;
+        if (videoRef.current) {
+          videoRef.current.srcObject = next;
+          return videoRef.current.play();
+        }
+      })
+      .catch(() => setError("Allow the camera so you can scan your face."));
+    return () => {
+      stream?.getTracks().forEach((track) => track.stop());
+    };
+  }, [cameraOn]);
+
+  async function scanAndSend(path: string, extra: Record<string, unknown> = {}) {
+    if (!videoRef.current) throw new Error("Open the camera first.");
+    setBusy(true);
+    setError("");
+    try {
+      const [descriptor, place] = await Promise.all([scanFace(videoRef.current), readShopLocation()]);
+      await api(path, {
+        method: "POST",
+        body: JSON.stringify({ descriptor, lat: place.lat, lng: place.lng, accuracy: place.accuracy, ...extra }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not scan");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Shell title="Attendance">
+      {error ? <div className="alert alert-danger">{error}</div> : null}
+      <div className="daily-summary" style={{ marginBottom: "1rem" }}>
+        <Kpi label="Arrive by" value={data?.arrivalBy || "09:00"} />
+        <Kpi label="This month fines" value={money(data?.monthFines ?? 0)} />
+        <Kpi label="Today in" value={clockLabel(data?.clockInAt ?? null)} />
+        <Kpi label="Today out" value={clockLabel(data?.clockOutAt ?? null)} />
+      </div>
+      <Panel title={data?.enrolled ? "Clock with your face" : "Enroll your face"}>
+        <p style={{ marginTop: 0 }}>
+          Scan your own face while you are at the shop. Arrival after 09:00 is late. A late or missing clock-in costs
+          1,000 from monthly income unless the manager confirms a reason or your day off.
+        </p>
+        {!cameraOn ? (
+          <BusyButton variant="primary" onClick={() => setCameraOn(true)}>
+            Open camera
+          </BusyButton>
+        ) : (
+          <video
+            ref={videoRef}
+            playsInline
+            muted
+            style={{ width: "100%", maxWidth: 360, borderRadius: 12, transform: "scaleX(-1)", background: "#111" }}
+          />
+        )}
+        <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", marginTop: "0.8rem" }}>
+          {!data?.enrolled ? (
+            <BusyButton variant="primary" busy={busy} disabled={!cameraOn} onClick={() => scanAndSend("/api/attendance/enroll")}>
+              Save my face
+            </BusyButton>
+          ) : (
+            <>
+              <BusyButton
+                variant="primary"
+                busy={busy}
+                disabled={!cameraOn || Boolean(data.clockInAt)}
+                onClick={() => scanAndSend("/api/attendance/clock", { action: "in" })}
+              >
+                Clock in
+              </BusyButton>
+              <BusyButton
+                variant="action"
+                busy={busy}
+                disabled={!cameraOn || !data.clockInAt || Boolean(data.clockOutAt)}
+                onClick={() => scanAndSend("/api/attendance/clock", { action: "out" })}
+              >
+                Clock out
+              </BusyButton>
+            </>
+          )}
+        </div>
+        {data?.late ? <p>Today you clocked in after 09:00.</p> : null}
+      </Panel>
+      <Panel title="Recent days">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>In</th>
+              <th>Out</th>
+              <th>Status</th>
+              <th>Fine</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!data || data.history.length === 0 ? (
+              <tr>
+                <td colSpan={5}>No clock records yet.</td>
+              </tr>
+            ) : (
+              data.history.map((row) => (
+                <tr key={row.date}>
+                  <td>{row.date}</td>
+                  <td>{clockLabel(row.clockInAt)}</td>
+                  <td>{clockLabel(row.clockOutAt)}</td>
+                  <td>
+                    {row.excuse ? row.excuse : row.fine ? "Missed or late" : row.late ? "Late" : row.clockInAt ? "On time" : "—"}
+                  </td>
+                  <td>{row.fine ? money(row.fine) : "—"}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </Panel>
+    </Shell>
+  );
+}
+
+function ManagerAttendance() {
+  const user = useSession();
+  const [date, setDate] = useState(kigaliCalendarDate());
+  const [rows, setRows] = useState<DayRow[]>([]);
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  async function load(nextDate = date) {
+    const data = await api<{ rows: DayRow[] }>(`/api/attendance/day?date=${nextDate}`);
+    setRows(data.rows);
+  }
+
+  useEffect(() => {
+    if (!user) return;
+    load(date).catch((err) => setError(err instanceof Error ? err.message : "Could not load"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, date]);
+
+  async function confirm(row: DayRow, kind: "reason" | "off") {
+    setBusyId(row.barberId);
+    setError("");
+    try {
+      await api("/api/attendance/excuse", {
+        method: "POST",
+        body: JSON.stringify({ barberId: row.barberId, date, kind }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not confirm");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function clear(row: DayRow) {
+    setBusyId(row.barberId);
+    setError("");
+    try {
+      await api(`/api/attendance/excuse?barberId=${row.barberId}&date=${date}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not clear");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <Shell title="Attendance">
+      {error ? <div className="alert alert-danger">{error}</div> : null}
+      <Panel
+        title="Barber attendance"
+        actions={
+          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} style={{ minHeight: 40 }} />
+        }
+      >
+        <p style={{ marginTop: 0 }}>
+          Each barber clocks in with a face scan at the shop, by 09:00. If they miss that and you have not confirmed a
+          reason or a day off, the day adds 1,000 to their monthly deduction.
+        </p>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Barber</th>
+              <th>In</th>
+              <th>Out</th>
+              <th>Status</th>
+              <th>Fine</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.barberId}>
+                <td>
+                  {row.name} ({row.code})
+                  {!row.enrolled ? " · face not enrolled" : ""}
+                </td>
+                <td>{clockLabel(row.clockInAt)}</td>
+                <td>{clockLabel(row.clockOutAt)}</td>
+                <td>
+                  {row.excuse === "off"
+                    ? "Day off"
+                    : row.excuse === "reason"
+                      ? "Reason confirmed"
+                      : row.clockInAt
+                        ? row.late
+                          ? "Late"
+                          : "On time"
+                        : "Not clocked in"}
+                </td>
+                <td>{row.fine ? money(row.fine) : "—"}</td>
+                <td>
+                  <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                    <BusyButton variant="action" busy={busyId === row.barberId} onClick={() => confirm(row, "reason")}>
+                      Reason
+                    </BusyButton>
+                    <BusyButton variant="primary" busy={busyId === row.barberId} onClick={() => confirm(row, "off")}>
+                      Day off
+                    </BusyButton>
+                    {row.excuse ? (
+                      <BusyButton variant="danger" busy={busyId === row.barberId} onClick={() => clear(row)}>
+                        Clear
+                      </BusyButton>
+                    ) : null}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+    </Shell>
+  );
+}

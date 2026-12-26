@@ -49,11 +49,13 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/todo", label: "Todo", short: "Todo", icon: CheckSquare },
     { href: "/sms", label: "Phone SMS", short: "SMS", icon: MessageSquare },
     { href: "/settings", label: "System Settings", short: "Settings", icon: Settings },
+    { href: "/attendance", label: "Attendance", short: "Clock", icon: CalendarDays },
     { href: "/daily-records", label: "Daily Records", short: "Records", icon: CalendarDays },
   ],
   manager: [
     { href: "/home", label: "Daily Operations", short: "Ops", icon: Home },
     { href: "/expenses", label: "Expenses", short: "Spend", icon: Wallet },
+    { href: "/attendance", label: "Attendance", short: "Clock", icon: CalendarDays },
     { href: "/barbers", label: "Barbers", short: "Barbers", icon: Users },
     { href: "/credits", label: "Credit Approvals", short: "Credits", icon: CreditCard },
     { href: "/me", label: "Me", short: "Me", icon: UserRound },
@@ -61,6 +63,7 @@ const NAV: Record<Role, NavItem[]> = {
   supervisor: [{ href: "/home", label: "Today's Barber Performance", short: "Today", icon: Home }],
   barber: [
     { href: "/home", label: "Dashboard", short: "Home", icon: Home },
+    { href: "/attendance", label: "Attendance", short: "Clock", icon: CalendarDays },
     { href: "/calendar", label: "Bookings & Calendar", short: "Bookings", icon: Bell },
     { href: "/profile", label: "My Public Profile", short: "Profile", icon: UserRound },
     { href: "/history", label: "History", short: "History", icon: CalendarDays },

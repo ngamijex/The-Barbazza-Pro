@@ -16,6 +16,7 @@ type ClosingRow = {
   recruitmentBalance: number;
   grossIncome: number;
   creditDeduction: number;
+  attendanceFine?: number;
   commissionEarned: number;
   totalDeductions: number;
   netSalary: number;
@@ -217,6 +218,7 @@ export default function MonthlyClosingPage() {
                 <th>Commission Earned</th>
                 <th>Recruitment Deduction</th>
                 <th>Credit Deduction</th>
+                <th>Attendance Fine</th>
                 <th>Total Deductions</th>
                 <th>Net Salary</th>
               </tr>
@@ -224,7 +226,7 @@ export default function MonthlyClosingPage() {
             <tbody>
               {!month || summary.length === 0 ? (
                 <tr>
-                  <td colSpan={9}>{month ? "No barber data for selected month" : "Select a month"}</td>
+                  <td colSpan={10}>{month ? "No barber data for selected month" : "Select a month"}</td>
                 </tr>
               ) : (
                 summary.map((row) => (
@@ -236,6 +238,7 @@ export default function MonthlyClosingPage() {
                     <td>{money(row.commissionEarned)}</td>
                     <td>{money(row.recruitmentDeduction)}</td>
                     <td>{money(row.creditDeduction)}</td>
+                    <td>{money(row.attendanceFine ?? 0)}</td>
                     <td>{money(row.totalDeductions)}</td>
                     <td style={netStyle(row.netSalary)}>{money(row.netSalary)}</td>
                   </tr>

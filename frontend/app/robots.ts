@@ -36,6 +36,7 @@ export default function robots(): MetadataRoute.Robots {
           "/expense-categories",
           "/todo",
           "/sms",
+          "/attendance",
         ],
       },
     ],

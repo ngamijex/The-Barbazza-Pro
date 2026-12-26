@@ -12,6 +12,7 @@ import { buildEmploymentContract, contractFilename, ContractInput } from "./cont
 import { applyShopTimezone, BUSINESS_DATE_SQL, businessDate, DAY_CLOSE_HOUR, SHOP_TIMEZONE } from "./time";
 import { todoRoutes } from "./todoRoutes";
 import { smsRoutes } from "./smsRoutes";
+import { attendanceFineTotal, attendanceRoutes, settleAttendanceFines } from "./attendanceRoutes";
 
 applyShopTimezone();
 
@@ -50,6 +51,7 @@ app.use("/api/public", publicApi);
 app.use("/api", profileRoutes);
 app.use("/api", todoRoutes);
 app.use("/api", smsRoutes);
+app.use("/api", attendanceRoutes);
 
 /** Mark short-lived API GETs as privately cacheable on the client */
 function fastGetHeaders(res: import("express").Response, seconds = 10) {
@@ -1708,6 +1710,7 @@ app.get("/api/barber/home", requireAuth, allow("barber"), async (req, res) => {
     const creditBalance = num(credits[0]?.remaining);
     const creditDeduction = Math.min(Math.max(0, num(credits[0]?.month_deduction)), Math.max(0, creditBalance));
     const commission = grossMonth * rate;
+    const attendanceFine = await attendanceFineTotal(barberId, new Date().getFullYear(), new Date().getMonth() + 1);
     res.json({
       commissionRate: Math.round(rate * 100),
       today: {
@@ -1732,7 +1735,8 @@ app.get("/api/barber/home", requireAuth, allow("barber"), async (req, res) => {
         recruitmentBalance,
         creditBalance,
         creditDeduction,
-        expectedNet: commission - recruitmentDeduction - creditDeduction,
+        attendanceFine,
+        expectedNet: commission - recruitmentDeduction - creditDeduction - attendanceFine,
       },
       trend: trend.map((row) => ({ date: isoDate(row.day), total: num(row.total) })),
       todayServices: services.map((s) => ({
@@ -2160,6 +2164,7 @@ type ClosingRow = {
   recruitmentBalance: number;
   grossIncome: number;
   creditDeduction: number;
+  attendanceFine: number;
   commissionEarned: number;
   totalDeductions: number;
   netSalary: number;
@@ -2244,9 +2249,20 @@ async function staffNetSalaryTotal(): Promise<{ staffSalaries: number; managerSa
 }
 
 async function closingSummary(monthKey: string): Promise<ClosingRow[]> {
+  await settleAttendanceFines();
   const [yearStr, monthStr] = monthKey.split("-");
   const year = Number(yearStr);
   const month = Number(monthStr);
+  const fineRows = await query<{ barber_id: number; total: string }>(
+    `SELECT barber_id, COALESCE(SUM(amount), 0) AS total
+     FROM barber_attendance_fines
+     WHERE waived = FALSE
+       AND EXTRACT(YEAR FROM work_date) = $1
+       AND EXTRACT(MONTH FROM work_date) = $2
+     GROUP BY barber_id`,
+    [year, month]
+  );
+  const finesByBarber = new Map(fineRows.map((row) => [Number(row.barber_id), num(row.total)]));
   const rows = await query<{
     barber_id: number;
     barber_code: string;
@@ -2295,8 +2311,9 @@ async function closingSummary(monthKey: string): Promise<ClosingRow[]> {
     // If remaining advance is 0 (or monthly reduction is 0), do not deduct recruitment
     const recruitmentDeduction = Math.min(Math.max(0, num(row.recruitment_deduction)), recruitmentBalance);
     const creditDeduction = Math.max(0, num(row.credit_deduction));
+    const attendanceFine = finesByBarber.get(Number(row.barber_id)) || 0;
     const commissionEarned = grossIncome * (ratePct / 100);
-    const totalDeductions = recruitmentDeduction + creditDeduction;
+    const totalDeductions = recruitmentDeduction + creditDeduction + attendanceFine;
     // Allow negative net when deductions exceed commission (barber owes the shop)
     const netSalary = commissionEarned - totalDeductions;
     return {
@@ -2308,6 +2325,7 @@ async function closingSummary(monthKey: string): Promise<ClosingRow[]> {
       recruitmentBalance,
       grossIncome,
       creditDeduction,
+      attendanceFine,
       commissionEarned,
       totalDeductions,
       netSalary,
