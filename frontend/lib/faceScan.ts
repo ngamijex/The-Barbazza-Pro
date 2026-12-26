@@ -25,7 +25,10 @@ async function loadFaceApi() {
         faceapi.nets.faceRecognitionNet.loadFromUri("/models"),
       ]);
       return faceapi;
-    })();
+    })().catch((error) => {
+      modelsReady = null;
+      throw error;
+    });
   }
   return modelsReady;
 }
@@ -63,7 +66,7 @@ async function waitForVideo(video: HTMLVideoElement) {
 function drawScan(
   canvas: HTMLCanvasElement,
   video: HTMLVideoElement,
-  face: { box: { x: number; y: number; width: number; height: number }; landmarks: Point[] } | null,
+  face: { landmarks: Point[] } | null,
   scanning: boolean
 ) {
   const width = video.videoWidth;
@@ -142,10 +145,14 @@ export function startFaceScan(
     onUpdate({ message: "Loading the face scan…", faceFound: false, progress: 0 });
     const faceapi = await loadFaceApi();
     await waitForVideo(video);
-    const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
+    const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 });
+
+    onUpdate({ message: "Preparing the face scan…", faceFound: false, progress: 0 });
+    await faceapi.detectSingleFace(video, options).withFaceLandmarks();
 
     let blinkClosed = false;
     let blinked = false;
+    let earHistory: number[] = [];
     let samples: number[][] = [];
     let scanStarted = 0;
     let seenToken = 0;
@@ -155,89 +162,86 @@ export function startFaceScan(
         seenToken = scanToken;
         blinkClosed = false;
         blinked = false;
+        earHistory = [];
         samples = [];
         scanStarted = Date.now();
       }
-      const detections = await faceapi.detectAllFaces(video, options).withFaceLandmarks().withFaceDescriptors();
-      const only = detections.length === 1 ? detections[0] : null;
-      const landmarks = only
-        ? only.landmarks.positions.map((point) => ({ x: point.x, y: point.y }))
+
+      const needDescriptor = scanning && blinked;
+      const detection = needDescriptor
+        ? await faceapi.detectSingleFace(video, options).withFaceLandmarks().withFaceDescriptor()
+        : await faceapi.detectSingleFace(video, options).withFaceLandmarks();
+      const landmarks = detection
+        ? detection.landmarks.positions.map((point) => ({ x: point.x, y: point.y }))
         : [];
-      drawScan(
-        canvas,
-        video,
-        only ? { box: only.detection.box, landmarks } : null,
-        scanning
-      );
+      drawScan(canvas, video, detection ? { landmarks } : null, scanning);
 
       if (!scanning) {
-        if (detections.length > 1) {
-          onUpdate({ message: "Only one face should be in the camera.", faceFound: false, progress: 0 });
-        } else if (!only) {
-          onUpdate({ message: "Place your face in the oval.", faceFound: false, progress: 0 });
-        } else {
-          onUpdate({ message: "Face found. Start the scan, then blink once.", faceFound: true, progress: 0 });
-        }
-        await wait(70);
+        onUpdate({
+          message: detection ? "Face found. Start the scan, then blink once." : "Place your face in the oval.",
+          faceFound: Boolean(detection),
+          progress: 0,
+        });
+        await wait(40);
         continue;
       }
 
-      if (Date.now() - scanStarted > 30000) {
+      if (Date.now() - scanStarted > 20000) {
         failScan("The scan timed out. Look at the camera and blink once.");
-        await wait(70);
+        await wait(40);
         continue;
       }
 
-      if (detections.length > 1) {
-        blinkClosed = false;
-        blinked = false;
-        samples = [];
-        onUpdate({ message: "Only one face should be in the camera.", faceFound: false, progress: 0.1 });
-        await wait(70);
-        continue;
-      }
-      if (!only) {
+      if (!detection) {
         blinkClosed = false;
         blinked = false;
         samples = [];
         onUpdate({ message: "Keep your face in the oval.", faceFound: false, progress: 0.1 });
-        await wait(70);
+        await wait(40);
         continue;
       }
 
-      const box = only.detection.box;
-      if (box.width < video.videoWidth * 0.22) {
+      if (detection.detection.box.width < video.videoWidth * 0.16) {
         onUpdate({ message: "Move closer to the camera.", faceFound: true, progress: 0.15 });
-        await wait(70);
+        await wait(40);
         continue;
       }
 
-      const ear = (eyeAspect(only.landmarks.getLeftEye()) + eyeAspect(only.landmarks.getRightEye())) / 2;
+      const ear =
+        (eyeAspect(detection.landmarks.getLeftEye()) + eyeAspect(detection.landmarks.getRightEye())) / 2;
       if (!blinked) {
-        if (ear < 0.21) blinkClosed = true;
-        if (blinkClosed && ear > 0.25) blinked = true;
+        earHistory.push(ear);
+        if (earHistory.length > 18) earHistory.shift();
+        const openEar = Math.max(...earHistory);
+        const drop = openEar - ear;
+        if (drop >= 0.035) blinkClosed = true;
+        if (blinkClosed && ear >= openEar - 0.018) blinked = true;
         onUpdate({
           message: blinkClosed ? "Open your eyes." : "Blink once so the scan knows this is a live face.",
           faceFound: true,
           progress: blinkClosed ? 0.4 : 0.25,
         });
-        await wait(70);
+        await wait(30);
         continue;
       }
 
-      samples.push(Array.from(only.descriptor));
+      if (!("descriptor" in detection) || !detection.descriptor) {
+        await wait(30);
+        continue;
+      }
+      samples.push(Array.from(detection.descriptor as ArrayLike<number>));
       onUpdate({
         message: "Hold still. Scanning your face…",
         faceFound: true,
-        progress: 0.45 + (samples.length / 6) * 0.55,
+        progress: 0.45 + (samples.length / 5) * 0.55,
       });
       const current = pending.current;
-      if (samples.length >= 6 && current) {
+      if (samples.length >= 5 && current) {
         pending.current = null;
         scanning = false;
         current.resolve(averageDescriptor(samples));
       }
-      await wait(90);
+      await wait(40);
     }
   })().catch((error) => {
     const message = error instanceof Error ? error.message : "Face scan could not start.";
@@ -267,7 +271,25 @@ export function startFaceScan(
   };
 }
 
+let locationReady: Promise<{ lat: number; lng: number; accuracy: number }> | null = null;
+
+export function warmShopLocation() {
+  if (!locationReady) locationReady = readShopLocationFresh();
+  return locationReady;
+}
+
 export function readShopLocation(): Promise<{ lat: number; lng: number; accuracy: number }> {
+  if (locationReady) {
+    return locationReady.catch(() => {
+      locationReady = readShopLocationFresh();
+      return locationReady;
+    });
+  }
+  locationReady = readShopLocationFresh();
+  return locationReady;
+}
+
+function readShopLocationFresh(): Promise<{ lat: number; lng: number; accuracy: number }> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error("This phone cannot share location."));
@@ -280,8 +302,11 @@ export function readShopLocation(): Promise<{ lat: number; lng: number; accuracy
           lng: position.coords.longitude,
           accuracy: position.coords.accuracy,
         }),
-      () => reject(new Error("Allow location so the shop can see you are at Barbazza.")),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      () => {
+        locationReady = null;
+        reject(new Error("Allow location so the shop can see you are at Barbazza."));
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
     );
   });
 }

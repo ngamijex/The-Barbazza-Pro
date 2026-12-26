@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { BusyButton } from "@/components/BusyButton";
 import { Kpi, Panel, Shell, useSession } from "@/components/Shell";
 import { api, money } from "@/lib/api";
-import { readShopLocation, startFaceScan, type FaceScanUpdate } from "@/lib/faceScan";
+import { readShopLocation, startFaceScan, warmShopLocation, type FaceScanUpdate } from "@/lib/faceScan";
 import { kigaliCalendarDate } from "@/lib/time";
 
 type Mine = {
@@ -82,8 +82,9 @@ function BarberAttendance() {
     let cancelled = false;
     let stream: MediaStream | null = null;
     if (!cameraOn) return;
+    warmShopLocation().catch(() => undefined);
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: "user" }, audio: false })
+      .getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
       .then(async (next) => {
         if (cancelled) {
           next.getTracks().forEach((track) => track.stop());
@@ -144,7 +145,7 @@ function BarberAttendance() {
           </BusyButton>
         ) : (
           <div className="face-scan">
-            <video ref={videoRef} playsInline muted />
+            <video ref={videoRef} playsInline muted autoPlay />
             <canvas ref={canvasRef} />
           </div>
         )}
