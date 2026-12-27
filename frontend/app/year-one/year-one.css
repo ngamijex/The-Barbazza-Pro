@@ -373,7 +373,8 @@ body:has(.ydoc) {
 }
 
 .ydoc-cover .ydoc-video {
-  margin: 2rem 0 0;
+  margin: 2rem auto 0;
+  max-width: 36rem;
 }
 
 .ydoc-video-frame {
