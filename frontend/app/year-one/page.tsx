@@ -253,7 +253,7 @@ export default function YearOneDocumentPage() {
           <a href="#opening">Opening</a>
           <a href="#concept">Concept</a>
           <a href="#script">Script</a>
-          <a href="#chair">Voiceover</a>
+          <a href="#chair">Chair cam</a>
           <a href="#edit">Editing</a>
           <a href="#inspire">Tone</a>
           <a href="#cinematic">Cinema</a>
@@ -266,17 +266,19 @@ export default function YearOneDocumentPage() {
         <header className="ydoc-cover">
           <p className="ydoc-cover-meta">
             <span>Internal production document</span>
-            <span>Version 1.8</span>
-            <span>Runtime: about 45 seconds</span>
+            <span>Version 1.7</span>
+            <span>Runtime target: 4–5 minutes</span>
           </p>
           <h1>
             BARBAZZA — YEAR ONE
             <em>More than a cut. A documentary production brief.</em>
           </h1>
           <p className="ydoc-cover-summary">
-            This is the short Year One film: a calm summary of Barbazza’s first year in Ubutare, Kigali — the opening,
-            the service, the real numbers, the hard days, the barbers, the clients, and the close. The script below
-            matches this cut.
+            This is the working document for Barbazza’s first-anniversary film: a calm, cinematic short about
+            building a barbershop in Ubutare, Kigali — the vision, the numbers, the hard days, the team, and what
+            comes next. <strong>You are the only person on camera</strong>: voiceover plus seated chair-to-camera
+            pieces. Shop and craft appear as B-roll only. This document holds the VO, your on-camera talking scripts,
+            shot plan, brand look, and reference films.
           </p>
           <div className="ydoc-cover-grid">
             <div>
@@ -285,7 +287,7 @@ export default function YearOneDocumentPage() {
             </div>
             <div>
               <strong>Form</strong>
-              Short summary film · voiceover · shop pictures
+              You only on camera · VO + chair-to-camera · shop B-roll
             </div>
             <div>
               <strong>Place</strong>
@@ -317,8 +319,8 @@ export default function YearOneDocumentPage() {
             <figcaption className="ydoc-video-caption">
               <strong>Barbazza — Year One</strong>
               <p>
-                A short summary of Year One: the opening on KK 31 Avenue, the service, the real numbers, the barbers,
-                the clients, and the close. More than a cut.
+                The whole film, in order: the opening on KK 31 Avenue, the service, the hard start, the real numbers,
+                the quiet after close, the barbers, the clients, and the close. More than a cut.
               </p>
             </figcaption>
           </figure>
@@ -339,7 +341,7 @@ export default function YearOneDocumentPage() {
             </li>
             <li>
               <a href="#script">
-                3. Summary script <span>p.03</span>
+                3. Full shooting script <span>p.03</span>
               </a>
             </li>
             <li>
@@ -349,7 +351,7 @@ export default function YearOneDocumentPage() {
             </li>
             <li>
               <a href="#chair">
-                5. Voiceover for the summary film <span>p.05</span>
+                5. Chair-to-camera scripts (you only) <span>p.05</span>
               </a>
             </li>
             <li>
@@ -408,11 +410,15 @@ export default function YearOneDocumentPage() {
         <section className="ydoc-section" id="concept">
           <h2>1. Concept &amp; intention</h2>
           <p>
-            Barbazza is one year old. This short film tells the first year in plain words: the shop, the service, the
-            numbers, the hard days, the barbers, and the clients.
+            Barbazza is one year old. The film should feel like a short documentary about building something from
+            almost nothing: ambition, discipline, mistakes, brotherhood, craft, and the people behind the chairs. It
+            should make clients proud to be part of Barbazza, make every barber feel valued, and show the human side
+            of the business — not only the haircut.
           </p>
           <div className="ydoc-note">
-            Creative rule: do not celebrate a perfect year. Tell what it took to reach one year, in a short cut.
+            Creative rule: do not celebrate a perfect year. Celebrate what it took to reach one year. You narrate and
+            appear on camera, but the craft and the shop still carry emotion through B-roll. No barber or client
+            interviews in this cut — only you.
           </div>
           <p>
             Working title options considered: <em>One Year. One Vision. A Thousand Stories.</em> ·{" "}
@@ -427,7 +433,10 @@ export default function YearOneDocumentPage() {
 
         <section className="ydoc-section" id="structure">
           <h2>2. Film structure</h2>
-          <p>The summary film runs about 45 seconds. Voiceover only. Shop pictures carry the story.</p>
+          <p>
+            Approximate runtime 4–5 minutes. Chair-to-camera clips are <strong>not one block</strong> — they drop into
+            different sections of the film and mix with the VO. Timing is a guide.
+          </p>
           <div className="ydoc-table-wrap">
             <table className="ydoc-table">
               <thead>
@@ -435,104 +444,365 @@ export default function YearOneDocumentPage() {
                   <th>Time</th>
                   <th>Segment</th>
                   <th>What happens</th>
+                  <th>Chair-cam mix in</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td>0:00–0:11</td>
+                  <td>0:00–0:35</td>
                   <td>Opening</td>
-                  <td>The shop on KK 31 Avenue, and the service we wanted</td>
+                  <td>Silence, door, lights, empty chairs → VO starts</td>
+                  <td>None yet (B-roll + VO only)</td>
                 </tr>
                 <tr>
-                  <td>0:11–0:24</td>
-                  <td>The year</td>
-                  <td>The hard daily work, then the real numbers</td>
+                  <td>0:35–1:15</td>
+                  <td>Vision</td>
+                  <td>Why the shop exists; early days</td>
+                  <td>
+                    <strong>Topic A</strong> mid-scene · <strong>Topic B</strong> near end
+                  </td>
                 </tr>
                 <tr>
-                  <td>0:24–0:35</td>
+                  <td>1:15–2:00</td>
+                  <td>Numbers</td>
+                  <td>One figure at a time over craft footage</td>
+                  <td>None (keep numbers clean) · optional silent face glance</td>
+                </tr>
+                <tr>
+                  <td>2:00–3:05</td>
+                  <td>Challenges</td>
+                  <td>Hard days; quiet after close</td>
+                  <td>
+                    <strong>E</strong> then <strong>C</strong> then <strong>D</strong> (spread apart)
+                  </td>
+                </tr>
+                <tr>
+                  <td>3:05–4:05</td>
                   <td>People</td>
-                  <td>Mistakes, the barbers, and the clients</td>
+                  <td>Team + clients gratitude</td>
+                  <td>
+                    <strong>F</strong> then <strong>G</strong> · optional <strong>H</strong>
+                  </td>
                 </tr>
                 <tr>
-                  <td>0:35–0:45</td>
-                  <td>Close</td>
-                  <td>Year one is finished. We are still open.</td>
+                  <td>4:05–4:40</td>
+                  <td>Celebration</td>
+                  <td>One year marked</td>
+                  <td>Short look / quiet — no long talk</td>
+                </tr>
+                <tr>
+                  <td>4:40–5:10</td>
+                  <td>Next chapter</td>
+                  <td>Future + close</td>
+                  <td>
+                    <strong>I</strong> then final <strong>J</strong> into logo
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <div className="ydoc-note">
+            Rule: never stack all chair-cam clips together. After each chair-cam piece, return to B-roll + VO for at
+            least 8–15 seconds so the film breathes.
+          </div>
         </section>
 
         <section className="ydoc-section" id="script">
-          <h2>3. Summary script</h2>
+          <h2>3. Full shooting script</h2>
           <p>
-            This is the short script for the film on this page. Clear lines. Real service, real numbers, real people.
+            This is the real cut order. Every line must be <strong>clear and easy to understand</strong> — say the full
+            meaning, do not use short poetic lines that confuse people. Talk about real service, real barbers, real
+            problems. Follow the edit beats; do not dump all chair-cam in one place.
           </p>
 
           <article className="ydoc-scene">
             <div className="ydoc-scene-head">
               <span>Scene 1</span>
-              <span>0:00–0:11</span>
+              <span>0:00–0:35 · Minimal music</span>
             </div>
-            <h3>The opening</h3>
+            <h3>The opening — “A year ago…”</h3>
             <span className="ydoc-label">Visuals</span>
             <ul>
-              <li>Tools on the station, then the shop floor and a haircut in the chair</li>
+              <li>Black screen → door opening → lights on</li>
+              <li>Clippers plugged in; cape shaken; tools cleaned</li>
+              <li>Empty chairs before the rush; founder walking in from behind</li>
+              <li>No talking for the first beats — only natural sound</li>
             </ul>
-            <span className="ydoc-label">Voiceover</span>
+            <span className="ydoc-label">CEO voiceover</span>
             <pre className="ydoc-vo">{`A year ago we opened Barbazza on KK 31 Avenue, in Ubutare, Kigali.
-We wanted a clean shop, good haircuts, and barbers who treat you well.`}</pre>
+We wanted to give people a good barbershop experience — clean shop, good haircuts, and barbers who treat you well.
+We did not know everything when we started.
+We learned as we went.
+This video is about our first year.`}</pre>
+            <span className="ydoc-label">Chair-cam mix</span>
+            <p>
+              <strong>None.</strong> Opening is shop sound + VO only. Your face comes later so it lands harder.
+            </p>
+            <p>Hold two seconds. Soft music enters. On-screen: BARBAZZA · YEAR ONE.</p>
           </article>
 
           <article className="ydoc-scene">
             <div className="ydoc-scene-head">
               <span>Scene 2</span>
-              <span>0:11–0:24</span>
+              <span>0:35–1:15</span>
             </div>
-            <h3>The year</h3>
+            <h3>The beginning — “We didn’t know everything”</h3>
             <span className="ydoc-label">Visuals</span>
             <ul>
-              <li>Busy shop, barbers at work, clients in the chairs</li>
+              <li>Early photos/video; setup; first clients; first chairs</li>
+              <li>Barbers preparing stations; branding in black &amp; white</li>
+              <li>If recreating early moments, do not present them as archive</li>
             </ul>
-            <span className="ydoc-label">Voiceover</span>
-            <pre className="ydoc-vo">{`Running the shop every day was harder than opening it.
-In our first year we did eight thousand eight hundred forty-five services.
-We opened three hundred twenty-eight days.
-Eleven barbers worked here. Nine are still with us.`}</pre>
+
+            <span className="ydoc-label">Edit beat 1 — CEO voiceover</span>
+            <pre className="ydoc-vo">{`From the first day, we wanted the service to be clear.
+A clean shop. Clean chairs. Good haircuts done the right way.
+We offer men’s cuts, fades, kids’ cuts, women’s styling, braids, and nail care.
+Every barber in the shop follows the same rules, so the client gets the same good service.`}</pre>
+
+            <span className="ydoc-label">Edit beat 2 — Chair-cam (you facing camera) · Topic A — Why Barbazza</span>
+            <p>
+              <em>Question:</em> Why did you open Barbazza? What service did you want to give people?
+            </p>
+            <pre className="ydoc-vo">{`I opened Barbazza because I wanted to offer really good service in Ubutare.
+I wanted a client to walk in, sit down, and leave happy with their haircut.
+Not a rushed cut. Not a dirty shop. Not someone who does not listen.
+I wanted polite barbers, clean tools, and a cut that looks sharp when you look in the mirror.
+That is the kind of service we try to give every day.`}</pre>
+            <p>→ Cut back to B-roll (early shop / chairs) for 8–15 seconds.</p>
+
+            <span className="ydoc-label">Edit beat 3 — CEO voiceover</span>
+            <pre className="ydoc-vo">{`Opening the shop was one thing.
+Running it every day was harder.
+We had to find good barbers, train the team, and fix mistakes — while clients were already coming in.`}</pre>
+
+            <span className="ydoc-label">Edit beat 4 — Chair-cam (you facing camera) · Topic B — Fear / beginning</span>
+            <p>
+              <em>Question:</em> What was hard when you started?
+            </p>
+            <pre className="ydoc-vo">{`When we started, I was trying to build a team of good barbers, but the shop was already open.
+Clients were coming in, and we were still learning how to work together.
+I was scared that people would come once and never come back if the service was bad.
+I did not know everything. I was learning while we were already serving clients.`}</pre>
+            <p>→ Cape on a client → clipper sound → into numbers (Scene 3).</p>
           </article>
 
           <article className="ydoc-scene">
             <div className="ydoc-scene-head">
               <span>Scene 3</span>
-              <span>0:24–0:35</span>
+              <span>1:15–2:00</span>
             </div>
-            <h3>The people</h3>
+            <h3>One year in numbers — “The impact”</h3>
             <span className="ydoc-label">Visuals</span>
             <ul>
-              <li>Quiet after close, then the barbers, then a client in the mirror</li>
+              <li>Large, quiet typography over real shop footage</li>
+              <li>One number at a time; 2–3 seconds each; no flashy motion</li>
             </ul>
-            <span className="ydoc-label">Voiceover</span>
-            <pre className="ydoc-vo">{`We made mistakes. We kept the shop open.
-I did not build Barbazza alone.
-Thank you to every barber, and to every client who came, came back, or sent someone else.`}</pre>
+            <span className="ydoc-label">CEO voiceover (locked from live DB — Nov 2026)</span>
+            <pre className="ydoc-vo">{`Here are the real numbers from our first year.
+We did eight thousand eight hundred forty-five haircuts and services.
+We opened the shop three hundred twenty-eight days.
+On average, about twenty-seven clients sat in the chair every day.
+Eleven barbers worked at Barbazza. Nine of them are still with us.
+In the beginning we did about thirty services a day.
+In our best month we did more than one thousand services.
+Each number is a real client who came to the shop.
+The numbers look good.
+They do not show how hard the long days were.`}</pre>
+            <span className="ydoc-label">Chair-cam mix</span>
+            <p>
+              <strong>No talking chair-cam here.</strong> Keep numbers clean. Optional: 1–2 second silent face look —
+              no words.
+            </p>
           </article>
 
           <article className="ydoc-scene">
             <div className="ydoc-scene-head">
               <span>Scene 4</span>
-              <span>0:35–0:45</span>
+              <span>2:00–3:05 · Emotional core</span>
             </div>
-            <h3>The close</h3>
+            <h3>The challenges — “The part you don’t see”</h3>
             <span className="ydoc-label">Visuals</span>
             <ul>
-              <li>The founder walks the floor. The shop is still working.</li>
+              <li>After close; quiet shop; cleaning stations; stock count</li>
+              <li>Founder alone near the entrance; focused cuts; team meeting</li>
+              <li>No staged sadness — keep it real</li>
             </ul>
-            <span className="ydoc-label">Voiceover</span>
+            <span className="ydoc-label">Edit beat 1 — CEO voiceover</span>
+            <pre className="ydoc-vo">{`Clients see the busy shop during the day.
+They do not see what happens after we close and lock the door.`}</pre>
+
+            <span className="ydoc-label">Edit beat 2 — Chair-cam · Topic E — After close</span>
+            <p>
+              <em>Question:</em> What do you do after the shop closes?
+            </p>
+            <pre className="ydoc-vo">{`After we close, the shop gets quiet.
+That is when I check the day.
+Which barber came late. If a client complained. How much money we made. What bills we still have to pay.
+When the shop is full, everything looks fine.
+After closing is when you see the real problems and you try to fix them.`}</pre>
+            <p>→ B-roll of empty chairs / cleaning for 8–15 seconds.</p>
+
+            <span className="ydoc-label">Edit beat 3 — CEO voiceover</span>
+            <pre className="ydoc-vo">{`Some days we had to make hard decisions about money, about the team, and about the quality of the haircut.
+It is easy to rush when the shop is full. We tried not to rush and spoil the cut.`}</pre>
+
+            <span className="ydoc-label">Edit beat 4 — Chair-cam · Topic C — Hardest decision</span>
+            <p>
+              <em>Question:</em> What was the hardest decision this year?
+            </p>
+            <pre className="ydoc-vo">{`The hardest decisions were about the team.
+Deciding which barber should stay, and which barber should leave, when the work was not good enough.
+Also when money was tight, still saying no to a bad fast haircut just to finish more clients.
+Those nights I did not sleep well.
+But if we accept bad service, clients stop coming, and the shop dies.`}</pre>
+            <p>→ Quiet B-roll again (do not jump straight to next chair-cam).</p>
+
+            <span className="ydoc-label">Edit beat 5 — CEO voiceover</span>
+            <pre className="ydoc-vo">{`We made many mistakes in year one.
+We fixed what we could, and we kept the shop open.`}</pre>
+
+            <span className="ydoc-label">Edit beat 6 — Chair-cam · Topic D — What you got wrong</span>
+            <p>
+              <em>Question:</em> What did you get wrong in year one?
+            </p>
+            <pre className="ydoc-vo">{`I thought the shop would grow faster than it did.
+I thought the barbers would work together perfectly in one month. That was wrong. It takes more time to build a good team.
+I also put too much pressure on myself too early.
+When we made mistakes, we talked about them, we fixed them, and we did not close the shop.`}</pre>
+            <p>→ Hold silence → Scene 5.</p>
+          </article>
+
+          <article className="ydoc-scene">
+            <div className="ydoc-scene-head">
+              <span>Scene 5</span>
+              <span>3:05–4:05</span>
+            </div>
+            <h3>The people — “We didn’t build this alone”</h3>
+            <span className="ydoc-label">Visuals</span>
+            <ul>
+              <li>B-roll of the shop floor, chairs, finishes, busy moments</li>
+              <li>You on the chair facing camera only for the thank-you pieces below</li>
+              <li>No other talking heads</li>
+            </ul>
+            <span className="ydoc-label">Edit beat 1 — CEO voiceover</span>
+            <pre className="ydoc-vo">{`I did not build Barbazza alone.
+The barbers who cut hair here every day are the reason clients come back.`}</pre>
+            <p>→ Short B-roll of barbers working.</p>
+
+            <span className="ydoc-label">Edit beat 2 — Chair-cam · Topic F — Thank the team</span>
+            <p>
+              <em>Question:</em> What do you want to say to the barbers?
+            </p>
+            <pre className="ydoc-vo">{`To every barber at Barbazza — thank you.
+Thank you for opening early, staying late, and giving a good haircut even when the shop was full and you were tired.
+Without good barbers, this shop is only empty chairs and a name on the door.`}</pre>
+            <p>→ More floor B-roll for 8–15 seconds.</p>
+
+            <span className="ydoc-label">Edit beat 3 — CEO voiceover</span>
+            <pre className="ydoc-vo">{`And thank you to every client who came to Barbazza.
+You gave us your time and you trusted us with your hair.
+Some of you came back again. Some of you brought a friend or a family member.
+That is how a barbershop stays open.`}</pre>
+
+            <span className="ydoc-label">Edit beat 4 — Chair-cam · Topic G — Thank the clients</span>
+            <p>
+              <em>Question:</em> What do you want to say to the clients?
+            </p>
+            <pre className="ydoc-vo">{`If you came to Barbazza this year — thank you.
+If you came back after your first haircut — thank you.
+If you told your brother, your friend, or your family to come here — thank you.
+There are many barbershops in Kigali. You chose us.
+We take that seriously, and we try to give you good service every time.`}</pre>
+            <p>→ Busy door / finish in the mirror.</p>
+
+            <span className="ydoc-label">Edit beat 5 — CEO voiceover (close this chapter)</span>
+            <pre className="ydoc-vo">{`The shop is called Barbazza.
+It works because of the barbers and the clients inside it.`}</pre>
+
+            <span className="ydoc-label">Optional edit beat — Chair-cam · Topic H — Proud of small things</span>
+            <p>
+              Use only if Scene 4 felt short. <em>Question:</em> What are you proud of that people do not see online?
+            </p>
+            <pre className="ydoc-vo">{`I am proud of the small daily work.
+Cleaning the shop. Opening on time. Fixing a problem with a client without making a big drama.
+Nobody puts that on Instagram.
+But that small work is what makes clients trust us and come back.`}</pre>
+          </article>
+
+          <article className="ydoc-scene">
+            <div className="ydoc-scene-head">
+              <span>Scene 6</span>
+              <span>4:05–4:40</span>
+            </div>
+            <h3>Celebration — “One year. We made it.”</h3>
+            <span className="ydoc-label">Visuals</span>
+            <ul>
+              <li>Full energy B-roll; logo detail; you in the shop / on the chair</li>
+              <li>Keep it intimate — not a crowd commercial</li>
+            </ul>
+            <span className="ydoc-label">CEO voiceover</span>
+            <pre className="ydoc-vo">{`Today we celebrate one year of Barbazza in Kigali.
+One year of opening the shop, serving clients, and learning from our mistakes.
+We are proud of how far we have come.
+We still have a lot of work to do to make the service even better.`}</pre>
+            <span className="ydoc-label">Chair-cam mix</span>
+            <p>
+              <strong>No full topic here.</strong> Optional 2–3 second silent smile / look to camera between “we are
+              proud” and “what comes next” — then go to Scene 7.
+            </p>
+          </article>
+
+          <article className="ydoc-scene">
+            <div className="ydoc-scene-head">
+              <span>Scene 7</span>
+              <span>4:40–5:10</span>
+            </div>
+            <h3>Next chapter — “We’re just getting started”</h3>
+            <span className="ydoc-label">Visuals</span>
+            <ul>
+              <li>Founder walks the floor → stops → looks → camera pulls back → logo → fade black</li>
+            </ul>
+            <span className="ydoc-label">Edit beat 1 — CEO voiceover</span>
             <pre className="ydoc-vo">{`Year one is finished.
+Now we start year two, and we want the service to get better.`}</pre>
+
+            <span className="ydoc-label">Edit beat 2 — Chair-cam · Topic I — Year two</span>
+            <p>
+              <em>Question:</em> What do you want for Barbazza in year two?
+            </p>
+            <pre className="ydoc-vo">{`In year two, I want fewer mistakes and better haircuts.
+I want a stronger team of barbers who work well together.
+I want more people in Kigali to know Barbazza and choose to come here for good service.
+Not more noise online. Just better service in the chair, every day.`}</pre>
+            <p>→ Walk the floor B-roll.</p>
+
+            <span className="ydoc-label">Edit beat 3 — CEO voiceover</span>
+            <pre className="ydoc-vo">{`To every barber and every client who helped us through year one — thank you.`}</pre>
+
+            <span className="ydoc-label">Edit beat 4 — Chair-cam · Topic J — Closing (last face before logo)</span>
+            <p>
+              <em>Question:</em> Last thing you want to say to people watching?
+            </p>
+            <pre className="ydoc-vo">{`We opened Barbazza one year ago.
 We are still open, still cutting hair, and still improving the service.
 This is Barbazza.
 Year one.
 More than a cut.`}</pre>
+            <p>→ Soft hold on your face → logo → end card.</p>
+
+            <span className="ydoc-label">Edit beat 5 — CEO final lines under logo (optional VO under card)</span>
+            <pre className="ydoc-vo">{`Barbazza. Year one. More than a cut.
+Come sit in the chair. We will take care of you.`}</pre>
+
+            <span className="ydoc-label">Final card (hold ~4s)</span>
+            <pre className="ydoc-vo">{`BARBAZZA
+YEAR ONE
+More than a cut.
+
+186 KK 31 Ave, Ubutare, Kigali
+thebarbazza.com
++250 791 345 455`}</pre>
           </article>
         </section>
 
@@ -854,10 +1124,17 @@ More than a cut.`}</pre>
             </table>
           </div>
 
-          <h3>Locked VO lines for the summary film</h3>
-          <pre className="ydoc-vo">{`In our first year we did eight thousand eight hundred forty-five services.
-We opened three hundred twenty-eight days.
-Eleven barbers worked here. Nine are still with us.`}</pre>
+          <h3>Suggested locked VO lines (Scene 3)</h3>
+          <pre className="ydoc-vo">{`Here are the real numbers from our first year.
+We did eight thousand eight hundred forty-five haircuts and services.
+We opened the shop three hundred twenty-eight days.
+On average, about twenty-seven clients sat in the chair every day.
+Eleven barbers worked at Barbazza. Nine of them are still with us.
+In the beginning we did about thirty services a day.
+In our best month we did more than one thousand services.
+Each number is a real client who came to the shop.
+The numbers look good.
+They do not show how hard the long days were.`}</pre>
           <div className="ydoc-note">
             Still collect off-camera: 3–5 challenges, three achievements, one memorable moment, founder lesson,
             year-two goals. Revenue can stay off the film if you prefer privacy.
@@ -865,24 +1142,195 @@ Eleven barbers worked here. Nine are still with us.`}</pre>
         </section>
 
         <section className="ydoc-section" id="chair">
-          <h2>5. Voiceover for the summary film</h2>
+          <h2>5. Chair-to-camera scripts (you only)</h2>
           <p>
-            The summary film uses voiceover only. These are the same lines as Section 3, in order.
+            Recording cue cards. Same words as Section 3. Say them like you talk in the shop — not like a speech.
+            Sit in the chair, face the camera. 20–45 seconds per topic.
           </p>
-          <pre className="ydoc-vo">{`A year ago we opened Barbazza on KK 31 Avenue, in Ubutare, Kigali.
-We wanted a clean shop, good haircuts, and barbers who treat you well.
-Running the shop every day was harder than opening it.
-In our first year we did eight thousand eight hundred forty-five services.
-We opened three hundred twenty-eight days.
-Eleven barbers worked here. Nine are still with us.
-We made mistakes. We kept the shop open.
-I did not build Barbazza alone.
-Thank you to every barber, and to every client who came, came back, or sent someone else.
-Year one is finished.
+          <div className="ydoc-note">
+            If a line feels fake when you say it out loud, change the words. Keep the meaning. Keep 1–2 seconds of
+            quiet at the start and end. After every chair-cam clip, go back to B-roll + VO for 8–15 seconds.
+          </div>
+
+          <h3>Setup</h3>
+          <ul>
+            <li>Camera at eye level, medium shot (chest up) + one wider safety take</li>
+            <li>You seated in the chair, still, calm — hands relaxed</li>
+            <li>Look into the lens (this is the “real you” layer)</li>
+            <li>Record VO separately — quieter, storytelling energy</li>
+          </ul>
+
+          <h3>Where each topic goes in the video</h3>
+          <div className="ydoc-table-wrap">
+            <table className="ydoc-table">
+              <thead>
+                <tr>
+                  <th>Topic</th>
+                  <th>Film section</th>
+                  <th>When to cut it in</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>A — Why</td>
+                  <td>Scene 2 · Vision</td>
+                  <td>Mid-scene, after first VO beat</td>
+                </tr>
+                <tr>
+                  <td>B — Fear</td>
+                  <td>Scene 2 · Vision</td>
+                  <td>Near end, before numbers</td>
+                </tr>
+                <tr>
+                  <td>C — Hardest choice</td>
+                  <td>Scene 4 · Challenges</td>
+                  <td>Middle of hard section</td>
+                </tr>
+                <tr>
+                  <td>D — Got wrong</td>
+                  <td>Scene 4 · Challenges</td>
+                  <td>Near end of hard section</td>
+                </tr>
+                <tr>
+                  <td>E — After close</td>
+                  <td>Scene 4 · Challenges</td>
+                  <td>Start of hard section (first)</td>
+                </tr>
+                <tr>
+                  <td>F — Team</td>
+                  <td>Scene 5 · People</td>
+                  <td>After “I did not build this alone”</td>
+                </tr>
+                <tr>
+                  <td>G — Clients</td>
+                  <td>Scene 5 · People</td>
+                  <td>After client VO lines</td>
+                </tr>
+                <tr>
+                  <td>H — Proud (optional)</td>
+                  <td>Scene 5 · People</td>
+                  <td>Only if Scene 4 felt short</td>
+                </tr>
+                <tr>
+                  <td>I — Year two</td>
+                  <td>Scene 7 · Next</td>
+                  <td>After “We are not done”</td>
+                </tr>
+                <tr>
+                  <td>J — Closing</td>
+                  <td>Scene 7 · Next</td>
+                  <td>Last face before logo</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Topic A — Why Barbazza · Scene 2</h3>
+          <p>
+            <strong>Question:</strong> Why did you open Barbazza? What service did you want to give people?
+          </p>
+          <pre className="ydoc-vo">{`I opened Barbazza because I wanted to offer really good service in Ubutare.
+I wanted a client to walk in, sit down, and leave happy with their haircut.
+Not a rushed cut. Not a dirty shop. Not someone who does not listen.
+I wanted polite barbers, clean tools, and a cut that looks sharp when you look in the mirror.
+That is the kind of service we try to give every day.`}</pre>
+
+          <h3>Topic B — Building the team · Scene 2</h3>
+          <p>
+            <strong>Question:</strong> What was hard when you started?
+          </p>
+          <pre className="ydoc-vo">{`When we started, I was trying to build a team of good barbers, but the shop was already open.
+Clients were coming in, and we were still learning how to work together.
+I was scared that people would come once and never come back if the service was bad.
+I did not know everything. I was learning while we were already serving clients.`}</pre>
+
+          <h3>Topic C — Hardest decision · Scene 4</h3>
+          <p>
+            <strong>Question:</strong> What was the hardest decision this year?
+          </p>
+          <pre className="ydoc-vo">{`The hardest decisions were about the team.
+Deciding which barber should stay, and which barber should leave, when the work was not good enough.
+Also when money was tight, still saying no to a bad fast haircut just to finish more clients.
+Those nights I did not sleep well.
+But if we accept bad service, clients stop coming, and the shop dies.`}</pre>
+
+          <h3>Topic D — What you got wrong · Scene 4</h3>
+          <p>
+            <strong>Question:</strong> What did you get wrong in year one?
+          </p>
+          <pre className="ydoc-vo">{`I thought the shop would grow faster than it did.
+I thought the barbers would work together perfectly in one month. That was wrong. It takes more time to build a good team.
+I also put too much pressure on myself too early.
+When we made mistakes, we talked about them, we fixed them, and we did not close the shop.`}</pre>
+
+          <h3>Topic E — After close · Scene 4 (first)</h3>
+          <p>
+            <strong>Question:</strong> What do you do after the shop closes?
+          </p>
+          <pre className="ydoc-vo">{`After we close, the shop gets quiet.
+That is when I check the day.
+Which barber came late. If a client complained. How much money we made. What bills we still have to pay.
+When the shop is full, everything looks fine.
+After closing is when you see the real problems and you try to fix them.`}</pre>
+
+          <h3>Topic F — Team · Scene 5</h3>
+          <p>
+            <strong>Question:</strong> What do you want to say to the barbers?
+          </p>
+          <pre className="ydoc-vo">{`To every barber at Barbazza — thank you.
+Thank you for opening early, staying late, and giving a good haircut even when the shop was full and you were tired.
+Without good barbers, this shop is only empty chairs and a name on the door.`}</pre>
+
+          <h3>Topic G — Clients · Scene 5</h3>
+          <p>
+            <strong>Question:</strong> What do you want to say to the clients?
+          </p>
+          <pre className="ydoc-vo">{`If you came to Barbazza this year — thank you.
+If you came back after your first haircut — thank you.
+If you told your brother, your friend, or your family to come here — thank you.
+There are many barbershops in Kigali. You chose us.
+We take that seriously, and we try to give you good service every time.`}</pre>
+
+          <h3>Topic H — Proud of (optional) · Scene 5</h3>
+          <p>
+            <strong>Question:</strong> What are you proud of that people do not see online?
+          </p>
+          <pre className="ydoc-vo">{`I am proud of the small daily work.
+Cleaning the shop. Opening on time. Fixing a problem with a client without making a big drama.
+Nobody puts that on Instagram.
+But that small work is what makes clients trust us and come back.`}</pre>
+
+          <h3>Topic I — Year two · Scene 7</h3>
+          <p>
+            <strong>Question:</strong> What do you want for Barbazza in year two?
+          </p>
+          <pre className="ydoc-vo">{`In year two, I want fewer mistakes and better haircuts.
+I want a stronger team of barbers who work well together.
+I want more people in Kigali to know Barbazza and choose to come here for good service.
+Not more noise online. Just better service in the chair, every day.`}</pre>
+
+          <h3>Topic J — Closing · Scene 7 (last face)</h3>
+          <p>
+            <strong>Question:</strong> Last thing you want to say to people watching?
+          </p>
+          <pre className="ydoc-vo">{`We opened Barbazza one year ago.
 We are still open, still cutting hair, and still improving the service.
 This is Barbazza.
 Year one.
 More than a cut.`}</pre>
+
+          <h3>Suggested full-film edit order (VO ↔ chair-cam)</h3>
+          <pre className="ydoc-vo">{`Scene 1  Opening          → B-roll + VO only
+Scene 2  Vision           → VO → Topic A → B-roll → VO → Topic B → into numbers
+Scene 3  Numbers          → VO + numbers on screen (no chair talk)
+Scene 4  Challenges       → VO → Topic E → B-roll → VO → Topic C → B-roll → VO → Topic D
+Scene 5  People           → VO → Topic F → B-roll → VO → Topic G → (optional Topic H)
+Scene 6  Celebration      → VO + B-roll (optional silent look)
+Scene 7  Next / close     → VO → Topic I → walk floor → Topic J → logo + end card`}</pre>
+          <p>
+            Final tip: keep about <strong>6–8 chair-cam clips</strong> in the finished film (not every take). Pick the
+            most honest ones. Face-to-camera should feel special — not constant.
+          </p>
         </section>
 
         <section className="ydoc-section" id="look">
